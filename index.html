@@ -69,10 +69,17 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 <div class="drill" id="drill">點上方任一圖表的某一天，這裡會顯示：當日情緒分布（恐慌／看空／看多／焦慮／中立）、三頻道拆分、股市相關原始留言（按讚排序）。</div>
 
 <h2>三頻道情緒分布</h2>
-<div class="btns" id="chBtns">
+<div class="btns" id="chViewBtns">
+<button data-v="line" class="on">折線（三頻道＋合計）</button><button data-v="stack">堆疊柱</button>
+</div>
+<div class="btns" id="chBtns" style="display:none">
 <button data-ch="all" class="on">合計</button><button data-ch="s178">哲哲</button><button data-ch="gooaye">股癌</button><button data-ch="daren888">昆仁</button>
 </div>
-<svg id="chChart" viewBox="0 0 1000 260" preserveAspectRatio="none"></svg>
+<div class="btns" id="chMetricBtns">
+<button data-m="fear" class="on">恐慌群佔比</button><button data-m="net">多−空差</button><button data-m="bull">看多佔比</button><button data-m="bear">看空佔比</button>
+</div>
+<div class="slegend" id="chLegend"><span class="sq" style="background:#e8eaed"></span>合計<span class="sq" style="background:#5aa9ff"></span>哲哲<span class="sq" style="background:#e6b055"></span>股癌<span class="sq" style="background:#3fbf85"></span>昆仁</div>
+<svg id="chChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg>
 <div class="note" id="chNote"></div>
 
 <h2>回測（v1：事件日往前報酬）</h2>
@@ -102,7 +109,8 @@ const PC=n=>n==null?"—":(n>0?"+":"")+Number(n).toFixed(2);
 const CL=n=>n==null?"":(n>0?"up":(n<0?"down":""));
 const D=s=>s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6);
 const LV=t=>t==null?["資料不足",""]:t<80?["平常",""]:t<85?["留意","warn"]:t<90?["偏恐慌","warn"]:t<95?["恐慌","up"]:["極度恐慌","up"];
-let PAN=null,RANGE=250,CUR=[],CHD=null,CHBTN="all",HOOKED=false;
+let PAN=null,RANGE=250,CUR=[],CHD=null,CHBTN="all",HOOKED=false,VIEW="line",METRIC="fear",CHROWS=[];
+const CHLINE={all:"#e8eaed",s178:"#5aa9ff",gooaye:"#e6b055",daren888:"#3fbf85"};
 const SENTC={"恐慌":"#f2705f","看空":"#e6b055","看多":"#3fbf85","焦慮":"#5aa9ff","中立":"#9aa4b2","NA":"#5b6577"};
 const SENTK=["恐慌","看空","看多","焦慮","中立"];
 const CHNAME={s178:"哲哲",gooaye:"股癌",daren888:"陳昆仁"};
@@ -143,7 +151,53 @@ function renderDrill(r,j){const el=document.getElementById("drill");
    html+=`<div class="cmt"><div class="meta"><span class="chtag">${CHNAME[it.c]||it.c}</span><span style="color:${SENTC[it.s]||"#9aa4b2"}">${it.s}</span>｜♥${F(it.l)}</div><div>${esc(it.t)}</div></div>`;}
  }else{html+=`<div class="slegend">該日無股市相關原文檔。</div>`;}
  el.innerHTML=html;}
-function drawCh(){const svg=document.getElementById("chChart");
+function drawCh(){if(VIEW==="line")drawLines();else drawStack();}
+function weekAgg(){const bd=CHD&&CHD.by_day?CHD.by_day:{};const days=Object.keys(bd).sort();
+ const wk={};
+ for(const d of days){const dt=new Date(+d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8));
+  const jan1=new Date(dt.getFullYear(),0,1);const w=Math.floor((dt-jan1)/6048e5);
+  const key=dt.getFullYear()+"-W"+String(w).padStart(2,"0");
+  (wk[key]=wk[key]||{d0:d,agg:{}});const a=wk[key].agg;
+  for(const ch of ["all","s178","gooaye","daren888"]){
+   const src=ch==="all"?Object.values(bd[d]):[bd[d][ch]].filter(Boolean);
+   for(const cv of src){a[ch]=a[ch]||{};for(const k of SENTK)a[ch][k]=(a[ch][k]||0)+(cv[k]||0);}}}
+ const keys=Object.keys(wk).sort();const out=[];
+ for(const k of keys){const a=wk[k].agg;const per={};
+  for(const ch of ["all","s178","gooaye","daren888"]){const cv=a[ch]||{};let s5=0;
+   for(const kk of SENTK)s5+=cv[kk]||0;
+   per[ch]={s5,fear:s5?100*((cv["恐慌"]||0)+(cv["焦慮"]||0))/s5:null,
+    bull:s5?100*(cv["看多"]||0)/s5:null,bear:s5?100*(cv["看空"]||0)/s5:null,
+    net:s5?100*((cv["看多"]||0)-(cv["看空"]||0))/s5:null};}
+  if(per.all.s5<60)continue;
+  out.push({d:wk[k].d0,per});}
+ return out;}
+function metricVal(per){return per[METRIC];}
+function drawLines(){const svg=document.getElementById("chChart");
+ const W=1000,H=300,P=8;const rows=weekAgg();CHROWS=rows;
+ const note=document.getElementById("chNote");
+ if(!rows.length){svg.innerHTML="";note.textContent="尚無 channels.json 資料。";return;}
+ const vals=[];for(const r of rows)for(const ch of ["all","s178","gooaye","daren888"]){const v=metricVal(r.per[ch]);if(v!=null)vals.push(v);}
+ let lo=Math.min(...vals),hi=Math.max(...vals);const pad=(hi-lo)*0.08||5;lo-=pad;hi+=pad;
+ if(METRIC==="net"){lo=Math.min(lo,-5);hi=Math.max(hi,5);}
+ const X=i=>P+(W-2*P)*(rows.length===1?0.5:i/(rows.length-1));
+ const Y=v=>H-P-(H-2*P)*(v-lo)/(hi-lo);
+ let s="";
+ for(const f of [0,0.25,0.5,0.75,1]){const v=lo+(hi-lo)*f;
+  s+=`<line x1="${P}" x2="${W-P}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#2a3446" stroke-width="0.6"/>`;
+  s+=`<text x="${P+2}" y="${(Y(v)-3).toFixed(1)}" fill="#9aa4b2" font-size="10">${Math.round(v)}</text>`;}
+ for(const ch of ["s178","gooaye","daren888","all"]){const pts=[];
+  for(let i=0;i<rows.length;i++){const v=metricVal(rows[i].per[ch]);if(v==null)continue;pts.push(`${X(i).toFixed(1)},${Y(v).toFixed(1)}`);}
+  s+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${CHLINE[ch]}" stroke-width="${ch==="all"?2.2:1.4}" opacity="${ch==="all"?0.95:0.85}"/>`;}
+ s+=`<text x="${P+2}" y="${H-4}" fill="#9aa4b2" font-size="11">${D(rows[0].d)}</text>`;
+ s+=`<text x="${W-P-4}" y="${H-4}" fill="#9aa4b2" font-size="11" text-anchor="end">${D(rows[rows.length-1].d)}</text>`;
+ svg.innerHTML=s;
+ const std={};
+ for(const ch of ["all","s178","gooaye","daren888"]){const vs=rows.map(r=>r.per[ch].fear).filter(v=>v!=null);
+  const m=vs.reduce((a,b)=>a+b,0)/Math.max(vs.length,1);
+  std[ch]=Math.sqrt(vs.reduce((a,b)=>a+(b-m)*(b-m),0)/Math.max(vs.length,1));}
+ const M={fear:"恐慌群（恐慌＋焦慮）佔比",net:"多−空差（pp）",bull:"看多佔比",bear:"看空佔比"}[METRIC];
+ note.innerHTML=`週桶折線：${M}；白＝合計、藍＝哲哲、橘＝股癌、綠＝昆仁；週內股市相關不足 60 則的週跳過。波動（週恐慌群佔比標準差）：哲哲 ${std.s178.toFixed(1)}pp・股癌 ${std.gooaye.toFixed(1)}pp・昆仁 ${std.daren888.toFixed(1)}pp・合計 ${std.all.toFixed(1)}pp。情緒為 AI 盲測判讀，僅供參考。`}
+function drawStack(){const svg=document.getElementById("chChart");
  const bd=CHD&&CHD.by_day?CHD.by_day:{};const days=Object.keys(bd).sort();
  const note=document.getElementById("chNote");
  if(!days.length){svg.innerHTML="";note.textContent="尚無 channels.json 資料。";return;}
@@ -243,6 +297,19 @@ fetch("data/panic.json?t="+Date.now()).then(r=>r.json()).then(d=>{PAN=d;kpi(d.la
   if(!HOOKED){HOOKED=true;["tempChart","vixChart","pxChart"].forEach(attachHover);
     document.getElementById("rangeBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;RANGE=+e.target.dataset.n;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));draw();});
     document.getElementById("chBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;CHBTN=e.target.dataset.ch;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));drawCh();});
+    document.getElementById("chViewBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;VIEW=e.target.dataset.v;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));
+     document.getElementById("chBtns").style.display=VIEW==="stack"?"":"none";
+     document.getElementById("chMetricBtns").style.display=VIEW==="line"?"":"none";
+     document.getElementById("chLegend").style.display=VIEW==="line"?"":"none";drawCh();});
+    document.getElementById("chMetricBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;METRIC=e.target.dataset.m;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));drawCh();});
+    const chsvg=document.getElementById("chChart");
+    chsvg.addEventListener("mousemove",ev=>{if(VIEW!=="line"||!CHROWS.length)return;const r=chsvg.getBoundingClientRect();
+     const fx=Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width));const row=CHROWS[Math.round(fx*(CHROWS.length-1))];
+     const t=document.getElementById("tip");
+     const M={fear:"恐慌群佔比",net:"多−空差",bull:"看多佔比",bear:"看空佔比"}[METRIC];
+     t.innerHTML=`<b>${D(row.d)} 那一週</b><br>`+["all","s178","gooaye","daren888"].map(ch=>{const v=metricVal(row.per[ch]);return `<span style="color:${CHLINE[ch]}">■</span>${CHNAME[ch]||"合計"} ${v==null?"—":v.toFixed(1)}`;}).join("<br>")+`<br><span style="color:var(--muted)">${M}</span>`;
+     t.style.display="block";t.style.left=Math.min(ev.clientX+14,innerWidth-290)+"px";t.style.top=Math.min(ev.clientY+12,innerHeight-170)+"px";});
+    chsvg.addEventListener("mouseleave",()=>{document.getElementById("tip").style.display="none";});
   }
 }).catch(e=>{document.getElementById("kpis").innerHTML='<div class="note">panic.json 載入失敗：'+e+'（build_site 尚未跑或尚未 push）</div>';});
 fetch("data/channels.json?t="+Date.now()).then(r=>r.json()).then(d=>{CHD=d;drawCh();}).catch(()=>{});
