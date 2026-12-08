@@ -116,6 +116,14 @@ def main() -> None:
     log("=== chain 開始 ===")
     if not wait_fetch():
         return
+    # 補抓一輪：首輪常有瞬時失敗（限速／网络抖动→JSONDecodeError），
+    # fetch 有快取會跳過已抓的、只重抓缺的；失敗影片實測可 recovered。
+    fullpy = r"C:\Users\horac\Documents\Strata\Workspace\股票相關\腳本\yt_comments_full.py"
+    if Path(fullpy).exists():
+        log("補抓一輪（重跑 fetch：已抓跳過、失敗重抓）…")
+        run([PY, fullpy], timeout=8 * 3600)
+    else:
+        log(f"警告：找不到 {fullpy}，跳過補抓")
     if not ai_loop():
         log("AI 判讀未完成（引擎长期不可用），chain 结束，明日重试")
         return
