@@ -31,6 +31,15 @@ svg{width:100%;height:auto;background:var(--card);border:1px solid var(--rule);b
 details{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:.85rem}
 summary{cursor:pointer;color:var(--accent)}
 footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid var(--rule);padding-top:10px}
+#tip{position:fixed;z-index:20;background:#0d1117;border:1px solid var(--accent);border-radius:8px;padding:8px 10px;font-size:.78rem;pointer-events:none;display:none;max-width:280px;line-height:1.55;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.drill{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 14px;margin:10px 0;font-size:.85rem}
+.sbar{display:flex;height:16px;border-radius:4px;overflow:hidden;margin:6px 0 2px}
+.sbar div{height:100%}
+.slegend{color:var(--muted);font-size:.75rem;margin-bottom:4px}
+.cmt{border-top:1px solid var(--rule);padding:6px 2px}
+.cmt .meta{color:var(--muted);font-size:.74rem;margin-bottom:2px}
+.chtag{display:inline-block;border-radius:6px;padding:0 6px;font-size:.72rem;margin-right:4px;background:var(--card2);border:1px solid var(--rule)}
+.sq{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px 0 10px}
 @media(max-width:640px){.hideS{display:none}}
 </style>
 </head>
@@ -54,6 +63,17 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 
 <h2>加權指數與閘門</h2>
 <svg id="pxChart" viewBox="0 0 1000 220" preserveAspectRatio="none"></svg>
+<div class="note">三張圖共用時間軸：滑鼠移上去看當日明細（加權收盤、漲跌、前一晚 VIX 與百分位、恐慌5日、留言百分位），<b>點一下</b>該日就在下方「單日 drilldown」顯示情緒分布與原始留言。</div>
+
+<h2>單日 drilldown <span class="badge" id="drillBadge">尚未選擇</span></h2>
+<div class="drill" id="drill">點上方任一圖表的某一天，這裡會顯示：當日情緒分布（恐慌／看空／看多／焦慮／中立）、三頻道拆分、股市相關原始留言（按讚排序）。</div>
+
+<h2>三頻道情緒分布</h2>
+<div class="btns" id="chBtns">
+<button data-ch="all" class="on">合計</button><button data-ch="s178">哲哲</button><button data-ch="gooaye">股癌</button><button data-ch="daren888">昆仁</button>
+</div>
+<svg id="chChart" viewBox="0 0 1000 260" preserveAspectRatio="none"></svg>
+<div class="note" id="chNote"></div>
 
 <h2>回測（v1：事件日往前報酬）</h2>
 <div id="bt"></div>
@@ -75,13 +95,78 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 
 <footer id="foot"></footer>
 </div>
+<div id="tip"></div>
 <script>
 const F=n=>n==null?"—":Number(n).toLocaleString("en-US");
 const PC=n=>n==null?"—":(n>0?"+":"")+Number(n).toFixed(2);
 const CL=n=>n==null?"":(n>0?"up":(n<0?"down":""));
 const D=s=>s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6);
 const LV=t=>t==null?["資料不足",""]:t<80?["平常",""]:t<85?["留意","warn"]:t<90?["偏恐慌","warn"]:t<95?["恐慌","up"]:["極度恐慌","up"];
-let PAN=null,RANGE=250;
+let PAN=null,RANGE=250,CUR=[],CHD=null,CHBTN="all",HOOKED=false;
+const SENTC={"恐慌":"#f2705f","看空":"#e6b055","看多":"#3fbf85","焦慮":"#5aa9ff","中立":"#9aa4b2","NA":"#5b6577"};
+const SENTK=["恐慌","看空","看多","焦慮","中立"];
+const CHNAME={s178:"哲哲",gooaye:"股癌",daren888:"陳昆仁"};
+const esc=s=>(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function showTip(r,ev){const t=document.getElementById("tip");
+ t.innerHTML=`<b>${D(r.d)}</b> <span style="color:var(--muted)">${LV(r.temp)[0]}</span><br>溫度 ${r.temp==null?"—":r.temp}｜尾端 ×${r.tx==null?"—":r.tx}<br>加權 ${F(r.taiex)}（${PC(r.chg)}%）｜距60日高點 ${PC(r.dd60)}%${r.gate?" 🚧":""}<br>前一晚 VIX ${F(r.vix)}（百分位 ${r.vixp==null?"—":r.vixp}）<br>恐慌5日 ${F(r.fear5)}｜留言百分位 ${r.cp==null?"—":r.cp}<br>留言 ${F(r.tot)}（股市相關 ${F(r.mkt)}）`;
+ t.style.display="block";
+ t.style.left=Math.min(ev.clientX+14,innerWidth-290)+"px";
+ t.style.top=Math.min(ev.clientY+12,innerHeight-170)+"px";}
+function dayAt(svg,ev){if(!CUR.length)return null;const r=svg.getBoundingClientRect();
+ const fx=Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width));return CUR[Math.round(fx*(CUR.length-1))];}
+function attachHover(id){const svg=document.getElementById(id);
+ svg.addEventListener("mousemove",ev=>{const r=dayAt(svg,ev);if(r)showTip(r,ev);});
+ svg.addEventListener("mouseleave",()=>{document.getElementById("tip").style.display="none";});
+ svg.addEventListener("click",ev=>{const r=dayAt(svg,ev);if(r)selectDay(r.d);});}
+function selectDay(d){document.getElementById("drillBadge").textContent=D(d);
+ const r=PAN.series.find(x=>x.d===d);if(!r)return;
+ const el=document.getElementById("drill");
+ el.innerHTML=`<b>${D(d)}</b>｜溫度 ${r.temp==null?"—":r.temp}｜加權 ${F(r.taiex)}（${PC(r.chg)}%）｜前一晚 VIX ${F(r.vix)}｜恐慌5日 ${F(r.fear5)} <span style="color:var(--muted)">載入原文中…</span>`;
+ fetch("data/comments/"+d+".json?t="+Date.now()).then(x=>x.ok?x.json():null).then(j=>renderDrill(r,j)).catch(()=>renderDrill(r,null));}
+function sentBar(bd){const m={};let tot=0;
+ for(const ch in bd){const cv=bd[ch];for(const k of SENTK){m[k]=(m[k]||0)+(cv[k]||0);tot+=cv[k]||0;}}
+ let html=`<div class="sbar">`;
+ for(const k of SENTK){const n=m[k]||0;if(n>0&&tot)html+=`<div style="width:${(100*n/tot).toFixed(1)}%;background:${SENTC[k]}"></div>`;}
+ html+=`</div><div class="slegend">`;
+ for(const k of SENTK){html+=`<span class="sq" style="background:${SENTC[k]}"></span>${k} ${m[k]||0}`;}
+ html+=`｜股市相關合計 ${tot}</div>`;
+ for(const ch in bd){const cv=bd[ch];html+=`<div class="slegend">${CHNAME[ch]||ch}：`;
+  for(const k of SENTK){html+=`${k} ${cv[k]||0}｜`;}html+=`市場合計 ${cv.tot==null?0:cv.tot}</div>`;}
+ return html;}
+function renderDrill(r,j){const el=document.getElementById("drill");
+ let html=`<b>${D(r.d)}</b>｜溫度 ${r.temp==null?"—":r.temp}（${LV(r.temp)[0]}）｜加權 ${F(r.taiex)}（${PC(r.chg)}%）｜前一晚 VIX ${F(r.vix)}（百分位 ${r.vixp==null?"—":r.vixp}）｜恐慌5日 ${F(r.fear5)}<br>`;
+ const bd=CHD&&CHD.by_day?CHD.by_day[r.d]:null;
+ html+=bd?sentBar(bd):`<div class="slegend">該日無 AI 情緒資料（早於留言資料起點或未判讀）。</div>`;
+ if(j&&j.items&&j.items.length){
+  html+=`<div class="slegend" style="margin-top:8px">原始留言（股市相關、按讚排序）：顯示前 60 則／共 ${j.items.length} 則</div>`;
+  for(const it of j.items.slice(0,60)){
+   html+=`<div class="cmt"><div class="meta"><span class="chtag">${CHNAME[it.c]||it.c}</span><span style="color:${SENTC[it.s]||"#9aa4b2"}">${it.s}</span>｜♥${F(it.l)}</div><div>${esc(it.t)}</div></div>`;}
+ }else{html+=`<div class="slegend">該日無股市相關原文檔。</div>`;}
+ el.innerHTML=html;}
+function drawCh(){const svg=document.getElementById("chChart");
+ const bd=CHD&&CHD.by_day?CHD.by_day:{};const days=Object.keys(bd).sort();
+ const note=document.getElementById("chNote");
+ if(!days.length){svg.innerHTML="";note.textContent="尚無 channels.json 資料。";return;}
+ const W=1000,H=260,P=8,n=days.length;
+ const bucket=Math.max(1,Math.ceil(n/160));const buckets=[];
+ const pick=d=>{const cv3=bd[d];if(!cv3)return[];return CHBTN==="all"?Object.values(cv3):[cv3[CHBTN]].filter(Boolean);};
+ for(let i=0;i<n;i+=bucket){const agg={};for(const k of SENTK)agg[k]=0;
+  for(let j=i;j<Math.min(n,i+bucket);j++){for(const cv of pick(days[j])){for(const k of SENTK)agg[k]+=cv[k]||0;}}
+  let tot=0;for(const k of SENTK)tot+=agg[k];buckets.push({d:days[i],agg,tot});}
+ const bw=(W-2*P)/buckets.length;let s="";
+ for(let i=0;i<buckets.length;i++){const b=buckets[i];const x=P+i*bw;
+  let cum=0;
+  for(const k of SENTK){const n_=b.agg[k];if(!b.tot||!n_)continue;
+   const hgt=(H-2*P)*n_/b.tot;s+=`<rect x="${x.toFixed(1)}" y="${(P+cum-hgt).toFixed(1)}" width="${Math.max(bw-0.5,0.6).toFixed(1)}" height="${hgt.toFixed(1)}" fill="${SENTC[k]}"/>`;cum+=hgt;}}
+ s+=`<text x="${P+2}" y="${H-4}" fill="#9aa4b2" font-size="11">${D(buckets[0].d)}</text>`;
+ s+=`<text x="${W-P-4}" y="${H-4}" fill="#9aa4b2" font-size="11" text-anchor="end">${D(buckets[buckets.length-1].d)}</text>`;
+ for(const f of [0,50,100])s+=`<text x="${P+2}" y="${(H-P-(H-2*P)*f/100-3).toFixed(1)}" fill="#9aa4b2" font-size="10">${f}%</text>`;
+ svg.innerHTML=s;
+ let totAll=0;const aggAll={};for(const k of SENTK)aggAll[k]=0;
+ for(const d of days){for(const cv of pick(d)){for(const k of SENTK)aggAll[k]+=cv[k]||0;totAll+=cv.tot||0;}}
+ const fear=(aggAll["恐慌"]+aggAll["焦慮"]);
+ note.innerHTML=`${CHBTN==="all"?"三頻道合計":CHNAME[CHBTN]} 全期股市相關留言 ${F(totAll)} 則；恐慌群（恐慌＋焦慮）佔 ${(100*fear/Math.max(totAll,1)).toFixed(1)}%。柱＝時間軸分桶後的 100% 堆疊（由下而上：恐慌→看空→看多→焦慮→中立），桶數上限 160。情緒為 AI 盲測判讀，僅供參考。`;
+}
 function kpi(latest){
   const [lv,lc]=LV(latest.temp);
   const part=latest.partial?'<div class="d warn">單组件（AI 判讀中）</div>':"";
@@ -124,6 +209,7 @@ function draw(){
   const rows=PAN.series;
   const from=RANGE?Math.max(0,rows.length-RANGE):0;
   const w=rows.slice(from);
+  CUR=w;
   const temps=w.map(r=>r.temp).filter(v=>v!=null);
   chart("tempChart",w,Math.max(100,(temps.length?Math.max(...temps):100)+3),0,v=>Math.round(v),"temp","#5aa9ff");
   const vx=w.map(r=>r.vix).filter(v=>v!=null);
@@ -154,8 +240,12 @@ function tables(){
   document.getElementById("foot").textContent="來源：YouTube 留言（yt-dlp＋本機 AI 判讀）、Yahoo ^TWII／^VIX、加權日線。自動計算，可能有誤；歷史統計不代表未來，也不是投資建議。*＝單组件溫度（另一组件資料不足）。";
 }
 fetch("data/panic.json?t="+Date.now()).then(r=>r.json()).then(d=>{PAN=d;kpi(d.latest);draw();tables();
-  document.getElementById("rangeBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;RANGE=+e.target.dataset.n;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));draw();});
+  if(!HOOKED){HOOKED=true;["tempChart","vixChart","pxChart"].forEach(attachHover);
+    document.getElementById("rangeBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;RANGE=+e.target.dataset.n;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));draw();});
+    document.getElementById("chBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;CHBTN=e.target.dataset.ch;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));drawCh();});
+  }
 }).catch(e=>{document.getElementById("kpis").innerHTML='<div class="note">panic.json 載入失敗：'+e+'（build_site 尚未跑或尚未 push）</div>';});
+fetch("data/channels.json?t="+Date.now()).then(r=>r.json()).then(d=>{CHD=d;drawCh();}).catch(()=>{});
 fetch("data/daily.json?t="+Date.now()).then(r=>r.json()).then(d=>{
   const days=Object.keys(d.channels).sort().slice(-15).reverse();
   document.querySelector("#kw tbody").innerHTML=days.map(k=>{const c=d.channels[k];const m=c.market;

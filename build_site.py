@@ -73,6 +73,8 @@ def main():
 
     # 每日计数（依上传日→归属性交易日）
     per_day = defaultdict(lambda: defaultdict(float))   # day -> metric -> value
+    ch_sent = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))  # day -> channel -> sent -> n（股市相关）
+    day_items = defaultdict(list)   # day -> [{t,c,s,l}]（股市相关原文，供网站 drilldown）
     authors = defaultdict(set)
     n_raw = n_cta = n_unlab = 0
     first_day = None
@@ -106,6 +108,12 @@ def main():
                 rel, sent = labels.get(hashlib.sha1(nt.encode()).hexdigest()[:16], ("unlabeled", "NA"))
                 if rel == "unlabeled":
                     n_unlab += 1
+                if rel == "股市":
+                    cs = ch_sent[day][h]
+                    cs[sent] += 1
+                    cs["tot"] += 1
+                    day_items[day].append({"t": nt[:280], "c": h, "s": sent,
+                                           "l": c.get("like_count") or 0})
                 r["tot"] += 1
                 r["mkt"] += 1 if rel == "股市" else 0
                 r["fear"] += 1 if sent in FEAR else 0
@@ -228,12 +236,28 @@ def main():
             "回測 v1：事件日往前5/20/60日加權報酬；跌深配對＝dd60最接近的10個非事件日（排除±20日）；样本少，僅供參考",
             "AI 判讀為單判（非雙重盲判），未附理由；判讀時不看市場資料（盲測），市場對照為事後 join",
             "歷史統計不代表未來，也不是投資建議",
+            "三頻道情緒分布（channels.json）＝股市相關留言的 AI 情緒計數，逐日逐頻道；原文（comments/<日>.json）只收股市相關、按讚前 300 則",
         ],
     }
     p = REPO / "data" / "panic.json"
     p.parent.mkdir(exist_ok=True)
     p.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
     print(f"panic.json written: {p.stat().st_size:,} bytes, {len(series)} days, {len(events)} events, latest temp={latest['temp']}")
+
+    # 網站擴充資料：三頻道逐日情緒分布＋逐日股市相關原文（供 drilldown）
+    cdir = REPO / "data" / "comments"
+    cdir.mkdir(exist_ok=True)
+    for old in cdir.glob("*.json"):      # 清掉已不存在的舊日檔
+        old.unlink()
+    for d_, items in day_items.items():
+        items.sort(key=lambda x: -x["l"])
+        (cdir / f"{d_}.json").write_text(
+            json.dumps({"d": d_, "items": items[:300]}, ensure_ascii=False), encoding="utf-8")
+    by_day = {d_: {h_: dict(v) for h_, v in chans.items()} for d_, chans in ch_sent.items()}
+    (REPO / "data" / "channels.json").write_text(
+        json.dumps({"generated_at": datetime.now().isoformat(timespec="seconds"), "by_day": by_day},
+                   ensure_ascii=False), encoding="utf-8")
+    print(f"channels.json: {len(by_day)} days; comments/: {len(day_items)} files")
 
 
 if __name__ == "__main__":
