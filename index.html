@@ -3,80 +3,160 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>恐慌指數｜三頻道留言×市場對照</title>
+<title>恐慌指數｜三頻道留言×VIX×加權點位</title>
 <style>
-:root{--bg:#12161d;--card:#1b2230;--ink:#e8eaed;--muted:#9aa4b2;--accent:#5aa9ff;--up:#f2705f;--down:#3fbf85;--warn:#e6b055;--rule:#2a3446}
+:root{--bg:#12161d;--card:#1b2230;--card2:#202939;--ink:#e8eaed;--muted:#9aa4b2;--accent:#5aa9ff;--up:#f2705f;--down:#3fbf85;--warn:#e6b055;--rule:#2a3446}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.6}
-.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:1.5rem;margin:8px 0 4px}
-h2{font-size:1.1rem;border-left:4px solid var(--accent);padding-left:10px;margin:28px 0 12px}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.45rem;margin:6px 0 2px}
+h2{font-size:1.08rem;border-left:4px solid var(--accent);padding-left:10px;margin:26px 0 10px}
 .sub{color:var(--muted);font-size:.85rem}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}
-.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
-.card .k{color:var(--muted);font-size:.8rem}
-.card .v{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
-.card .d{font-size:.8rem;color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:.85rem;background:var(--card);border-radius:10px;overflow:hidden}
-th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums}
-th{color:var(--muted);font-weight:600;background:#202939}
+.badge{display:inline-block;background:var(--card2);border:1px solid var(--rule);border-radius:999px;padding:1px 10px;font-size:.78rem;color:var(--muted);margin-left:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 14px}
+.card .k{color:var(--muted);font-size:.78rem}
+.card .v{font-size:1.45rem;font-weight:700;font-variant-numeric:tabular-nums}
+.card .d{font-size:.78rem;color:var(--muted)}
+.up{color:var(--up)}.down{color:var(--down)}.warn{color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:.83rem;background:var(--card);border-radius:10px;overflow:hidden}
+th,td{padding:6px 9px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums}
+th{color:var(--muted);font-weight:600;background:var(--card2)}
 td:first-child,th:first-child{text-align:left}
-.up{color:var(--up)}.down{color:var(--down)}
-.note{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 16px;font-size:.85rem;color:var(--muted);margin:14px 0}
-footer{color:var(--muted);font-size:.78rem;margin-top:32px;border-top:1px solid var(--rule);padding-top:12px}
-@media(max-width:600px){th:nth-child(n+7),td:nth-child(n+7){display:none}}
+.note{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:10px 14px;font-size:.83rem;color:var(--muted);margin:12px 0}
+.btns{margin:8px 0}
+.btns button{background:var(--card2);color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:3px 12px;margin-right:6px;cursor:pointer;font-size:.8rem}
+.btns button.on{border-color:var(--accent);color:var(--accent)}
+svg{width:100%;height:auto;background:var(--card);border:1px solid var(--rule);border-radius:10px}
+details{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:.85rem}
+summary{cursor:pointer;color:var(--accent)}
+footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid var(--rule);padding-top:10px}
+@media(max-width:640px){.hideS{display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<h1>恐慌指數｜三頻道留言 × 市場對照</h1>
-<div class="sub">哲哲（s178）・股癌（Gooaye）・陳昆仁（daren888）YouTube 留言日彙總，對照加權收盤與前一晚 VIX。每日 06:00／18:00（台北）更新。</div>
-<div id="status" class="note">載入資料中…</div>
-<div class="cards" id="cards"></div>
-<h2>每日彙總（最近 30 個上傳日）</h2>
-<div style="overflow-x:auto"><table id="tbl">
-<thead><tr><th>上傳日</th><th>加權</th><th>漲跌%</th><th>前一晚VIX</th><th>哲哲留言</th><th>股癌留言</th><th>昆仁留言</th><th>提問</th><th>看空詞</th><th>樣板%</th></tr></thead>
+<h1>恐慌指數 <span class="badge">三頻道留言 × 前一晚 VIX × 加權點位</span><span class="badge" id="cov"></span></h1>
+<div class="sub">哲哲（s178）・股癌（Gooaye）・陳昆仁（daren888）YouTube 留言逐則 AI 判讀（盲測），對照加權收盤與前一晚 VIX。每日 06:00／18:00（台北）更新。<span id="gen"></span></div>
+
+<div class="cards" id="kpis"></div>
+
+<h2>恐慌溫度走勢</h2>
+<div class="btns" id="rangeBtns">
+<button data-n="60">60日</button><button data-n="120">120日</button><button data-n="250" class="on">250日</button><button data-n="0">全部</button>
+</div>
+<svg id="tempChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg>
+<div class="note">虛線＝門檻 80／90／95（分級借用原站慣例：&lt;80 平常・80–85 留意・85–90 偏恐慌・90–95 恐慌・≥95 極度恐慌）。灰底＝加權距 60 日高點跌 ≥10% 的閘門段。圓點＝事件（藍=temp≥90、橘=temp≥95、紅=雙重確認）。尾端倍數無上限：恐慌不設頂，強度看「是過去 250 日最大值的幾倍」。</div>
+
+<h2>加權指數與閘門</h2>
+<svg id="pxChart" viewBox="0 0 1000 220" preserveAspectRatio="none"></svg>
+
+<h2>回測（v1：事件日往前報酬）</h2>
+<div id="bt"></div>
+
+<h2>事件明細</h2>
+<div style="overflow-x:auto"><table id="ev">
+<thead><tr><th>日期</th><th>類型</th><th>溫度</th><th>距60日高點</th><th>5日</th><th>20日</th><th>60日</th><th class="hideS">跌深配對超額20日</th></tr></thead>
 <tbody></tbody></table></div>
-<div class="note">週六／休日上傳沒有當日行情，市場欄位照「發留言前最近一次收盤」錨定；留言情緒為關鍵字口徑（排除打卡樣板與頻道本人留言），非投資建議。歷史統計不代表未來。</div>
+
+<h2>每日資料（最近 30 個交易日）</h2>
+<div style="overflow-x:auto"><table id="daily">
+<thead><tr><th>日期</th><th>加權</th><th>漲跌%</th><th>距高點%</th><th>前一晚VIX</th><th>恐慌5日</th><th>留言百分位</th><th>溫度</th><th>尾端倍數</th><th class="hideS">股市相关</th><th class="hideS">恐慌群</th><th class="hideS">提問</th></tr></thead>
+<tbody></tbody></table></div>
+
+<details><summary>口径與限制（全部列出來，不藏）</summary><div id="defs"></div></details>
+<details><summary>關鍵字口径留言統計（AI 判讀前的舊表，最近 15 個上傳日）</summary><div style="overflow-x:auto"><table id="kw">
+<thead><tr><th>上傳日</th><th>加權</th><th>前一晚VIX</th><th>哲哲</th><th>股癌</th><th>昆仁</th><th>提問</th><th>看空詞</th></tr></thead>
+<tbody></tbody></table></div></details>
+
 <footer id="foot"></footer>
 </div>
 <script>
-const fmt=n=>n==null?"—":n.toLocaleString("en-US");
-const pc=n=>n==null?"—":(n>0?"+":"")+n.toFixed(2);
-const cls=n=>n==null?"":(n>0?"up":(n<0?"down":""));
+const F=n=>n==null?"—":Number(n).toLocaleString("en-US");
+const PC=n=>n==null?"—":(n>0?"+":"")+Number(n).toFixed(2);
+const CL=n=>n==null?"":(n>0?"up":(n<0?"down":""));
+const D=s=>s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6);
+const LV=t=>t==null?["資料不足",""]:t<80?["平常",""]:t<85?["留意","warn"]:t<90?["偏恐慌","warn"]:t<95?["恐慌","up"]:["極度恐慌","up"];
+let PAN=null,RANGE=250;
+function kpi(latest){
+  const [lv,lc]=LV(latest.temp);
+  const part=latest.partial?'<div class="d warn">單组件（AI 判讀中）</div>':"";
+  document.getElementById("kpis").innerHTML=
+   `<div class="card"><div class="k">恐慌溫度（${D(latest.d)}）</div><div class="v ${lc}">${latest.temp==null?"—":latest.temp}<span style="font-size:.8rem;color:var(--muted)">/100</span></div><div class="d ${lc}">${lv}</div>${part}</div>`+
+   `<div class="card"><div class="k">尾端倍數（無上限）</div><div class="v">${latest.tx==null?"—":"×"+latest.tx}</div><div class="d">恐慌5日 ÷ 過去250日最大</div></div>`+
+   `<div class="card"><div class="k">加權距 60 日高點</div><div class="v ${latest.dd60<=-10?"up":""}">${PC(latest.dd60)}%</div><div class="d">${latest.gate?'閘門達標（≥10%）':'閘門未達標'}</div></div>`+
+   `<div class="card"><div class="k">前一晚 VIX</div><div class="v">${F(latest.vix)}</div><div class="d">百分位 ${latest.vixp==null?"—":latest.vixp}</div></div>`+
+   `<div class="card"><div class="k">恐慌5日（恐慌＋焦虑留言）</div><div class="v">${F(latest.fear5)}</div><div class="d">三頻道合計</div></div>`+
+   `<div class="card"><div class="k">雙重確認</div><div class="v ${latest.dual?"up":""}">${latest.dual?"達標":"未達標"}</div><div class="d">閘門≥10% 且留言百分位≥90</div></div>`;
+}
+function chart(svgId,rows,yMax,yMin,fmtY){
+  const svg=document.getElementById(svgId);const W=1000,H=svgId==="tempChart"?300:220,P=8;
+  const n=rows.length;if(!n){svg.innerHTML="";return;}
+  const X=i=>P+(W-2*P)*(n===1?0.5:i/(n-1));
+  const Y=v=>{const t=(v-yMin)/(yMax-yMin||1);return H-P-(H-2*P)*t;};
+  let s="";
+  // gate shading
+  let st=null;
+  for(let i=0;i<=n;i++){const g=i<n&&rows[i].gate;if(g&&st===null)st=i;if((!g||i===n)&&st!==null){s+=`<rect x="${X(st)}" y="${P}" width="${Math.max(X(i-1)-X(st),1)}" height="${H-2*P}" fill="#2a3446" opacity="0.55"/>`;st=null;}}
+  // line(s)
+  const key=svgId==="tempChart"?"temp":"taiex";
+  let pts=[],dots="";
+  for(let i=0;i<n;i++){const v=rows[i][key];if(v==null)continue;pts.push(`${X(i).toFixed(1)},${Y(v).toFixed(1)}`);}
+  s+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${svgId==="tempChart"?"#5aa9ff":"#e8eaed"}" stroke-width="1.6"/>`;
+  if(svgId==="tempChart"){
+    for(const th of [80,90,95])s+=`<line x1="${P}" x2="${W-P}" y1="${Y(th)}" y2="${Y(th)}" stroke="#9aa4b2" stroke-width="0.7" stroke-dasharray="5 5" opacity="0.6"/>`;
+    for(const e of (PAN.events||[])){const i=rows.findIndex(r=>r.d===e.d);if(i<0)continue;const c=e.type==="dual"?"#f2705f":e.type==="temp95"?"#e6b055":"#5aa9ff";const yv=svgId==="tempChart"?rows[i].temp:null;if(yv!=null)dots+=`<circle cx="${X(i)}" cy="${Y(yv)}" r="3.4" fill="${c}"/>`;}
+    for(let i=0;i<n;i++){if(rows[i].temp!=null&&svgId==="tempChart"){}}
+  }else{
+    for(const e of (PAN.events||[])){const i=rows.findIndex(r=>r.d===e.d);if(i>=0)dots+=`<line x1="${X(i)}" x2="${X(i)}" y1="${P}" y2="${H-P}" stroke="#f2705f" stroke-width="0.8" opacity="0.5"/>`;}
+  }
+  s+=dots;
+  // axes labels
+  for(const f of [0,0.5,1]){const v=yMin+(yMax-yMin)*f;s+=`<text x="${P+2}" y="${Y(v)-3}" fill="#9aa4b2" font-size="11">${fmtY(v)}</text>`;}
+  s+=`<text x="${W-P-4}" y="${H-4}" fill="#9aa4b2" font-size="11" text-anchor="end">${D(rows[n-1].d)}</text>`;
+  s+=`<text x="${P+2}" y="${H-4}" fill="#9aa4b2" font-size="11">${D(rows[0].d)}</text>`;
+  svg.innerHTML=s;
+}
+function draw(){
+  const rows=PAN.series;
+  const from=RANGE?Math.max(0,rows.length-RANGE):0;
+  const w=rows.slice(from);
+  const temps=w.map(r=>r.temp).filter(v=>v!=null);
+  chart("tempChart",w,Math.max(100,(temps.length?Math.max(...temps):100)+3),0,v=>Math.round(v));
+  const px=w.map(r=>r.taiex).filter(v=>v!=null);
+  const lo=Math.min(...px)*0.995,hi=Math.max(...px)*1.005;
+  chart("pxChart",w,hi,lo,v=>Math.round(v).toLocaleString());
+}
+function tables(){
+  const L=PAN.latest;
+  const ev=PAN.events.slice(-40).reverse();
+  document.querySelector("#ev tbody").innerHTML=ev.map(e=>{
+    const nm=e.type==="dual"?"雙重確認":e.type==="temp95"?"溫度≥95":"溫度≥90";
+    return `<tr><td>${D(e.d)}</td><td>${nm}${e.dual&&e.type!=="dual"?"＋雙重":""}</td><td>${e.temp}</td><td class="up">${PC(e.dd60)}%</td><td class="${CL(e.ret5)}">${PC(e.ret5)}%</td><td class="${CL(e.ret20)}">${PC(e.ret20)}%</td><td class="${CL(e.ret60)}">${PC(e.ret60)}%</td><td class="hideS ${CL(e.excess20)}">${e.excess20==null?"—":PC(e.excess20)+"pp"}</td></tr>`;}).join("")||'<tr><td colspan="8">目前沒有可靠事件（AI 判讀完成後自動出現）</td></tr>';
+  const bt=PAN.backtest;
+  document.getElementById("bt").innerHTML=Object.keys(bt).length?
+   `<table><thead><tr><th>事件類型</th><th>n</th><th>平均5日</th><th>平均20日</th><th>平均60日</th><th>跌深配對超額20日</th></tr></thead><tbody>`+
+    Object.entries(bt).map(([k,v])=>{const nm=k==="dual"?"雙重確認":k==="temp95"?"溫度≥95":"溫度≥90";
+     return `<tr><td>${nm}</td><td>${v.n}</td><td class="${CL(v.ret5)}">${PC(v.ret5)}%</td><td class="${CL(v.ret20)}">${PC(v.ret20)}%</td><td class="${CL(v.ret60)}">${PC(v.ret60)}%</td><td class="${CL(v.excess20)}">${PC(v.excess20)}pp</td></tr>`;}).join("")+`</tbody></table><div class="note">样本少、未做 p 值（v1）；跌深配對＝距 60 日高點跌幅最接近的 10 個非事件日（排除事件±20日）。歷史統計不代表未來。</div>`:
+   '<div class="note">尚無可回測事件：溫度需要 AI 判讀覆蓋 ≥50% 且留言資料滿 60 個交易日才会出數。全史判讀完成後自動出現。</div>';
+  const dr=PAN.series.slice(-30).reverse();
+  document.querySelector("#daily tbody").innerHTML=dr.map(r=>
+   `<tr><td>${D(r.d)}${r.gate?' 🚧':''}</td><td>${F(r.taiex)}</td><td class="${CL(r.chg)}">${PC(r.chg)}</td><td class="${r.dd60<=-10?"up":""}">${PC(r.dd60)}%</td><td>${F(r.vix)}</td><td>${F(r.fear5)}</td><td>${r.cp==null?"—":r.cp}</td><td class="${LV(r.temp)[1]}">${r.temp==null?"—":r.temp}${r.partial?"*":""}</td><td>${r.tx==null?"—":"×"+r.tx}</td><td class="hideS">${F(r.mkt)}</td><td class="hideS">${F(r.fear)}</td><td class="hideS">${F(r.q)}</td></tr>`).join("");
+  document.getElementById("defs").innerHTML="<ul>"+PAN.defs.map(d=>"<li>"+d+"</li>").join("")+"</ul>";
+  const st=PAN.stats;
+  document.getElementById("cov").textContent="AI 判讀覆蓋 "+st.labeled_pct+"%";
+  document.getElementById("gen").textContent=" 資料產生："+PAN.generated_at+"（台北）";
+  document.getElementById("foot").textContent="來源：YouTube 留言（yt-dlp＋本機 AI 判讀）、Yahoo ^TWII／^VIX、加權日線。自動計算，可能有誤；歷史統計不代表未來，也不是投資建議。*＝單组件溫度（另一组件資料不足）。";
+}
+fetch("data/panic.json?t="+Date.now()).then(r=>r.json()).then(d=>{PAN=d;kpi(d.latest);draw();tables();
+  document.getElementById("rangeBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;RANGE=+e.target.dataset.n;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));draw();});
+}).catch(e=>{document.getElementById("kpis").innerHTML='<div class="note">panic.json 載入失敗：'+e+'（build_site 尚未跑或尚未 push）</div>';});
 fetch("data/daily.json?t="+Date.now()).then(r=>r.json()).then(d=>{
-  const days=Object.keys(d.channels).sort().slice(-30).reverse();
-  const tb=document.querySelector("#tbl tbody");
-  let sumQ=0,sumB=0,sumL=0,sumN=0;
-  for(const k of days){
-    const c=d.channels[k],m=c.market;
-    let n=0,q=0,b=0,l=0,loy=0;
-    for(const h of ["s178","gooaye","daren888"]){const x=c.by_channel[h];if(x){n+=x.n;q+=x.q;b+=x.bear;l+=x.loyal;if(x.n)loy+=x.loyal;}}
-    sumQ+=q;sumB+=b;sumL+=l;sumN+=n;
-    const tw=m.twii,vg=m.vix_prev;
-    const chg=tw?tw[1]:null;
-    const tr=document.createElement("tr");
-    tr.innerHTML=`<td>${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}</td>`+
-      `<td>${tw?fmt(tw[0]):"—"}</td><td class="${cls(chg)}">${tw?pc(chg):"—"}</td>`+
-      `<td>${vg?fmt(vg[0]):"—"}</td>`+
-      `<td>${c.by_channel.s178?fmt(c.by_channel.s178.n):"—"}</td>`+
-      `<td>${c.by_channel.gooaye?fmt(c.by_channel.gooaye.n):"—"}</td>`+
-      `<td>${c.by_channel.daren888?fmt(c.by_channel.daren888.n):"—"}</td>`+
-      `<td>${fmt(q)}</td><td>${fmt(b)}</td><td>${n?Math.round(100*l/n)+"%":"—"}</td>`;
-    tb.appendChild(tr);
-  }
-  const latest=days[0]?d.channels[days[0]]:null;
-  const cards=document.getElementById("cards");
-  if(latest){
-    const m=latest.market,tw=m.twii,vg=m.vix_prev;
-    cards.innerHTML=
-      `<div class="card"><div class="k">加權收盤（${days[0].slice(0,4)}-${days[0].slice(4,6)}-${days[0].slice(6)}）</div><div class="v ${cls(tw?tw[1]:null)}">${tw?fmt(tw[0]):"—"}</div><div class="d ${cls(tw?tw[1]:null)}">${tw?pc(tw[1])+"%":""}</div></div>`+
-      `<div class="card"><div class="k">前一晚 VIX</div><div class="v">${vg?fmt(vg[0]):"—"}</div><div class="d">${vg?pc(vg[1])+"%":""}</div></div>`+
-      `<div class="card"><div class="k">最近30日上傳日留言總數</div><div class="v">${fmt(sumN)}</div><div class="d">提問 ${fmt(sumQ)}｜看空詞 ${fmt(sumB)}</div></div>`;
-  }
-  document.getElementById("status").textContent="資料產生時間："+d.generated_at+"（台北）｜滚动视窗："+d.window_days+" 天｜全史資料并入中";
-  document.getElementById("foot").textContent="來源：YouTube 留言（yt-dlp）、Yahoo ^TWII／^VIX。自動計算，可能有誤；不是投資建議。";
-}).catch(e=>{document.getElementById("status").textContent="資料載入失敗："+e+"（尚未有資料或尚未 push）";});
+  const days=Object.keys(d.channels).sort().slice(-15).reverse();
+  document.querySelector("#kw tbody").innerHTML=days.map(k=>{const c=d.channels[k];const m=c.market;
+    const g=x=>c.by_channel[x]?x.n:"—";
+    return `<tr><td>${D(k)}</td><td>${m.twii?F(m.twii[0]):"—"}</td><td>${m.vix_prev?F(m.vix_prev[0]):"—"}</td><td>${g("s178")}</td><td>${g("gooaye")}</td><td>${g("daren888")}</td><td>${F(["s178","gooaye","daren888"].reduce((a,x)=>a+(c.by_channel[x]?c.by_channel[x].q:0),0))}</td><td>${F(["s178","gooaye","daren888"].reduce((a,x)=>a+(c.by_channel[x]?c.by_channel[x].bear:0),0))}</td></tr>`;}).join("");
+}).catch(()=>{});
 </script>
 </body>
 </html>

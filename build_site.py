@@ -1,0 +1,238 @@
+r"""build_site.py — 恐慌指數計算＋網站資料產生（data/panic.json）
+
+輸入：ai_sentiment.py 的 labels.jsonl＋三頻道留言（full＋recent 合并）＋Yahoo ^TWII/^VIX
+口徑（v1，全部寫進 panic.json.defs 顯示在頁面上）：
+  - 留言先排除 CTA 打卡／頻道本人；AI 标签 rel（股市/離題/spam）×sent（恐慌/看空/看多/焦慮/中立/NA）
+  - 恐慌群＝sent∈{恐慌,焦慮}；fear5＝5 個交易日滚动和；百分位＝與過去 ≤250 個交易日比（至少 60 天才出數）
+  - 週六/休日上傳→歸到下一个交易日（連假留言當 monday 新聞）
+  - temp＝(留言百分位＋前一晚VIX百分位)/2；tail_x＝fear5÷過去250日最大 fear5（無上限）
+  - 閘門 dd60＝加權收盤距 60 日高點跌幅≤-10%；dual＝dd60 達標且留言百分位≥90
+  - 回測 v1：事件日（temp≥90 穿越、dual episode 起点）往前 5/20/60 報酬＋跌深配對（dd60 最近 10 日、排除事件±20日）
+盲測原則：情緒标签在判讀時不看市場資料；市場對照全部是这里事後 join。
+"""
+from __future__ import annotations
+
+import bisect
+import hashlib
+import json
+import re
+import sys
+from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, r"C:\Users\horac\Documents\Strata\Workspace\工具")
+import yt_comments as yc  # noqa: E402
+
+REPO = Path(r"E:\Pair\03_work\panic-index")
+KEEP = Path(r"C:\Users\horac\AppData\Local\Temp\agent_scratch\_keep")
+AIDIR = Path(r"C:\Users\horac\AppData\Local\Temp\agent_scratch\panic_index_ai")
+CHANNELS = ["s178", "gooaye", "daren888"]
+FEAR = {"恐慌", "焦慮"}
+
+
+def norm(t):
+    return re.sub(r"\s+", " ", t or "").strip()
+
+
+def load_labels():
+    lab = {}
+    p = AIDIR / "labels.jsonl"
+    if p.exists():
+        for ln in p.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(ln)
+                lab[r["h"]] = (r.get("rel", "unparsed"), r.get("sent", "NA"))
+            except Exception:
+                continue
+    return lab
+
+
+def comment_files():
+    """{channel: {vid: path}}，recent 覆盖 full。"""
+    out = {}
+    for h in CHANNELS:
+        files = {}
+        for base in (KEEP / "yt_comments_full" / h / "comments",
+                     KEEP / "yt_comments_recent" / h / "comments"):
+            if base.exists():
+                for f in base.glob("new_*.json"):
+                    files[f.stem[4:]] = f
+        out[h] = files
+    return out
+
+
+def main():
+    labels = load_labels()
+    cfiles = comment_files()
+    twii = yc.yahoo_chart("^TWII", "10y")
+    vix = yc.yahoo_chart("^VIX", "10y")
+    days = sorted(twii)
+    didx = {d: i for i, d in enumerate(days)}
+    vdays = sorted(vix)
+
+    # 每日计数（依上传日→归属性交易日）
+    per_day = defaultdict(lambda: defaultdict(float))   # day -> metric -> value
+    authors = defaultdict(set)
+    n_raw = n_cta = n_unlab = 0
+    first_day = None
+    for h, files in cfiles.items():
+        for vid, f in files.items():
+            try:
+                d = json.loads(f.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            up = d.get("upload_date")
+            if not up:
+                continue
+            i = didx.get(up)
+            if i is None:
+                j = bisect.bisect_right(days, up)   # 週六/假日→下一个交易日
+                if j >= len(days):
+                    continue
+                i = j
+            day = days[i]
+            r = per_day[day]
+            r["views"] += d.get("view_count") or 0
+            for c in d.get("comments") or []:
+                n_raw += 1
+                t = c.get("text") or ""
+                if yc.is_cta(t) or c.get("author_is_uploader"):
+                    n_cta += 1
+                    continue
+                nt = norm(t)
+                if not nt:
+                    continue
+                rel, sent = labels.get(hashlib.sha1(nt.encode()).hexdigest()[:16], ("unlabeled", "NA"))
+                if rel == "unlabeled":
+                    n_unlab += 1
+                r["tot"] += 1
+                r["mkt"] += 1 if rel == "股市" else 0
+                r["fear"] += 1 if sent in FEAR else 0
+                r["bear"] += 1 if sent == "看空" else 0
+                r["bull"] += 1 if sent == "看多" else 0
+                r["q"] += 1 if ("？" in t or "?" in t) else 0
+                authors[day].add(c.get("author"))
+            if per_day[day]["tot"] > 0 and (first_day is None or day < first_day):
+                first_day = day
+
+    # fear5：5 個「交易日」滚动和（無上傳日＝0，與原站同口徑）
+    day_list = sorted(per_day)
+    fear_by_day = {d: per_day.get(d, {}).get("fear", 0) for d in days}
+    fear5 = {}
+    for i2, d2 in enumerate(days):
+        fear5[d2] = sum(fear_by_day[x] for x in days[max(0, i2 - 4):i2 + 1])
+    series = []
+    events = []
+    prev_temp = None
+    prev_dual = False
+    for i, day in enumerate(days):
+        r = per_day.get(day, {})
+        close, chg = twii[day]
+        hi60 = max(twii[x][0] for x in days[max(0, i - 59):i + 1])
+        dd60 = round(100 * (close / hi60 - 1), 2)
+        gate = dd60 <= -10.0
+        # VIX 前一晚
+        j = bisect.bisect_left(vdays, day)
+        vix_prev = vix[vdays[j - 1]][0] if j > 0 else None
+        vix_pct = None
+        if vix_prev is not None and j > 60:
+            w = [vix[x][0] for x in vdays[max(0, j - 250):j]]
+            vix_pct = round(100 * sum(1 for v in w if v < vix_prev) / len(w), 1)
+        # 留言百分位
+        c_pct = None
+        tx = None
+        f5 = fear5.get(day)
+        labeled_frac = 1 - n_unlab / max(n_raw - n_cta, 1)
+        if first_day and day >= first_day and i >= 60 and labeled_frac >= 0.5:
+            w = [fear5[x] for x in days[max(0, i - 250):i]]
+            if len(w) >= 60 and f5 is not None:
+                c_pct = round(100 * sum(1 for v in w if v < f5) / len(w), 1)
+                mx = max(w)
+                tx = round(f5 / mx, 2) if mx > 0 else None
+        temp = None
+        partial = False
+        if c_pct is not None and vix_pct is not None:
+            temp = round((c_pct + vix_pct) / 2)
+        elif c_pct is not None or vix_pct is not None:
+            temp = round(c_pct if c_pct is not None else vix_pct)
+            partial = True
+        dual = bool(gate and c_pct is not None and c_pct >= 90)
+        row = {"d": day, "taiex": round(close, 2), "chg": chg, "dd60": dd60, "gate": gate,
+               "vix": vix_prev, "vixp": vix_pct, "fear5": f5 if f5 is not None else None,
+               "cp": c_pct, "temp": temp, "partial": partial, "tx": tx, "dual": dual,
+               "mkt": int(r.get("mkt", 0)), "fear": int(r.get("fear", 0)),
+               "bear": int(r.get("bear", 0)), "bull": int(r.get("bull", 0)),
+               "q": int(r.get("q", 0)), "tot": int(r.get("tot", 0)),
+               "views": int(r.get("views", 0)), "authors": len(authors.get(day, ()))}
+        series.append(row)
+        # 事件：temp 穿越 90／dual episode 起点（只在双组件齐备、非 partial 时才记事件）
+        if temp is not None and not partial:
+            if prev_temp is not None and prev_temp < 90 and temp >= 90:
+                events.append({"d": day, "type": "temp90", "temp": temp, "dd60": dd60, "dual": dual})
+            if prev_temp is not None and prev_temp < 95 and temp >= 95:
+                events.append({"d": day, "type": "temp95", "temp": temp, "dd60": dd60, "dual": dual})
+            prev_temp = temp
+        if dual and not prev_dual:
+            if not any(e["d"] == day for e in events):
+                events.append({"d": day, "type": "dual", "temp": temp, "dd60": dd60, "dual": True})
+        prev_dual = dual
+
+    # 回测 v1：事件日往前报酬＋跌深配对
+    by_day = {row["d"]: row for row in series}
+    dset = {row["d"]: i for i, row in enumerate(series)}
+    ev_days = sorted({e["d"] for e in events})
+    for e in events:
+        i = dset[e["d"]]
+        for k, key in ((5, "ret5"), (20, "ret20"), (60, "ret60")):
+            j = i + k
+            e[key] = round(100 * (series[j]["taiex"] / series[i]["taiex"] - 1), 2) if j < len(series) else None
+        # 跌深配对：dd60 最近 10 日，排除事件±20日与其他事件日
+        cands = []
+        for row in series:
+            j2 = dset[row["d"]]
+            if abs(j2 - i) <= 20 or row["d"] in ev_days or row.get("ret20") is None:
+                continue
+            if e.get("ret20") is not None:
+                cands.append((abs(row["dd60"] - e["dd60"]), row))
+        cands.sort(key=lambda x: x[0])
+        pair = [c[1] for c in cands[:10]]
+        e["excess20"] = round(e["ret20"] - sum(p["ret20"] for p in pair) / len(pair), 2) if (pair and e.get("ret20") is not None) else None
+        e["pair_n"] = len(pair)
+    summary = {}
+    for t in ("temp90", "temp95", "dual"):
+        es = [e for e in events if e["type"] == t and e.get("ret20") is not None]
+        if es:
+            summary[t] = {"n": len(es),
+                          "ret5": round(sum(e["ret5"] for e in es if e.get("ret5") is not None) / max(len(es), 1), 2),
+                          "ret20": round(sum(e["ret20"] for e in es) / len(es), 2),
+                          "ret60": round(sum(e["ret60"] for e in es if e.get("ret60") is not None) / max(len(es), 1), 2),
+                          "excess20": round(sum(e["excess20"] for e in es if e.get("excess20") is not None) / max(len(es), 1), 2)}
+    latest = next((row for row in reversed(series) if row["temp"] is not None), series[-1])
+    out = {
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "stats": {"comments_raw": n_raw, "cta_excluded": n_cta, "unlabeled": n_unlab,
+                  "labeled_pct": round(100 * (n_raw - n_cta - n_unlab) / max(n_raw - n_cta, 1), 1),
+                  "comment_days": len(day_list), "first_comment_day": first_day,
+                  "videos": sum(len(v) for v in cfiles.values())},
+        "latest": latest,
+        "events": events, "backtest": summary, "series": series,
+        "defs": [
+            "恐慌溫度 temp＝(留言百分位 cp＋前一晚VIX百分位)÷2，0–100；百分位＝fear5 與過去≤250個交易日比（至少60天才出數）",
+            "fear5＝近5個交易日『恐慌＋焦慮』留言数（AI 判读，先排除打卡／本人留言，去重后判读）",
+            "尾端倍數 tail_x＝当日 fear5÷過去250日最大 fear5，無上限（恐慌不設頂）",
+            "閘門：加權距60日高點跌幅≥10%；雙重確認＝閘門達標且留言百分位≥90（v1 定義）",
+            "週六／休日上傳的留言歸到下一個交易日；前一晚VIX＝留言日之前最近一個美股收盤",
+            "回測 v1：事件日往前5/20/60日加權報酬；跌深配對＝dd60最接近的10個非事件日（排除±20日）；样本少，僅供參考",
+            "AI 判讀為單判（非雙重盲判），未附理由；判讀時不看市場資料（盲測），市場對照為事後 join",
+            "歷史統計不代表未來，也不是投資建議",
+        ],
+    }
+    p = REPO / "data" / "panic.json"
+    p.parent.mkdir(exist_ok=True)
+    p.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
+    print(f"panic.json written: {p.stat().st_size:,} bytes, {len(series)} days, {len(events)} events, latest temp={latest['temp']}")
+
+
+if __name__ == "__main__":
+    main()

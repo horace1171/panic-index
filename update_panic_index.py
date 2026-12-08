@@ -143,6 +143,7 @@ def main() -> None:
     else:
         subprocess.run([GIT, "-C", str(REPO), "commit", "-m",
                         f"auto update {datetime.now():%Y-%m-%d %H:%M}"], check=False)
+        subprocess.run([GIT, "-C", str(REPO), "pull", "--rebase", "origin", "main"], check=False)
         p = subprocess.run([GIT, "-C", str(REPO), "push", "origin", "main"],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
         log(f"push exit={p.returncode} {(p.stderr or '').strip()[:300]}")
