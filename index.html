@@ -63,7 +63,7 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 
 <h2>加權指數與閘門</h2>
 <svg id="pxChart" viewBox="0 0 1000 220" preserveAspectRatio="none"></svg>
-<div class="note">三張圖共用時間軸：滑鼠移上去看當日明細（加權收盤、漲跌、前一晚 VIX 與百分位、恐慌5日、留言百分位），<b>點一下</b>該日就在下方「單日 drilldown」顯示情緒分布與原始留言。</div>
+<div class="note">K 線＝日線開高低收（紅漲綠跌），灰底＝閘門段（加權距 60 日高點跌 ≥10%）。三張圖共用時間軸：滑鼠移上去看當日明細（加權收盤、漲跌、前一晚 VIX 與百分位、恐慌5日、留言百分位），<b>點一下</b>該日就在下方「單日 drilldown」顯示情緒分布與原始留言。</div>
 
 <h2>單日 drilldown <span class="badge" id="drillBadge">尚未選擇</span></h2>
 <div class="drill" id="drill">點上方任一圖表的某一天，這裡會顯示：當日情緒分布（恐慌／看空／看多／焦慮／中立）、三頻道拆分、股市相關原始留言（按讚排序）。</div>
@@ -278,10 +278,30 @@ function draw(){
   chart("tempChart",w,Math.max(100,(temps.length?Math.max(...temps):100)+3),0,v=>Math.round(v),"temp","#5aa9ff");
   const vx=w.map(r=>r.vix).filter(v=>v!=null);
   chart("vixChart",w,vx.length?Math.max(...vx)*1.08+2:40,0,v=>Math.round(v),"vix","#e6b055");
-  const px=w.map(r=>r.taiex).filter(v=>v!=null);
-  const lo=Math.min(...px)*0.995,hi=Math.max(...px)*1.005;
-  chart("pxChart",w,hi,lo,v=>Math.round(v).toLocaleString(),"taiex","#e8eaed");
+  drawCandles(w);
 }
+function drawCandles(rows){const svg=document.getElementById("pxChart");const W=1000,H=220,P=8;
+ const n=rows.length;if(!n){svg.innerHTML="";return;}
+ const SX=i=>P+(W-2*P)*i/n;const X=i=>SX(i)+(W-2*P)/(2*n);
+ const hs=[],ls=[];
+ for(const r of rows){if(r.ohl){hs.push(r.ohl[1]);ls.push(r.ohl[2]);}else{hs.push(r.taiex);ls.push(r.taiex);}}
+ let hi=Math.max(...hs),lo=Math.min(...ls);const pad=(hi-lo)*0.05||50;hi+=pad;lo-=pad;
+ const Y=v=>H-P-(H-2*P)*(v-lo)/(hi-lo);
+ let s="";
+ let st=null;
+ for(let i=0;i<=n;i++){const g=i<n&&rows[i].gate;if(g&&st===null)st=i;if((!g||i===n)&&st!==null){s+=`<rect x="${SX(st).toFixed(1)}" y="${P}" width="${Math.max((W-2*P)*(i-st)/n,1)}" height="${H-2*P}" fill="#2a3446" opacity="0.55"/>`;st=null;}}
+ const bw=(W-2*P)/n;const bodyW=Math.max(1,Math.min(bw*0.72,16));const wickW=Math.max(0.6,Math.min(bw*0.3,2));
+ for(let i=0;i<n;i++){const r=rows[i];const o=r.ohl;
+  const hiV=o?o[1]:r.taiex,loV=o?o[2]:r.taiex;
+  const col=r.taiex>=(o?o[0]:r.taiex)?"#f2705f":"#3fbf85";
+  const x=X(i);
+  s+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(hiV).toFixed(1)}" y2="${Y(loV).toFixed(1)}" stroke="${col}" stroke-width="${wickW}"/>`;
+  if(o&&bodyW>=1.5){const y1=Y(Math.max(o[0],o[3])),y2=Y(Math.min(o[0],o[3]));
+   s+=`<rect x="${(x-bodyW/2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bodyW.toFixed(1)}" height="${Math.max(y2-y1,0.8).toFixed(1)}" fill="${col}"/>`;}}
+ for(const f of [0,0.5,1]){const v=lo+(hi-lo)*f;s+=`<text x="${P+2}" y="${(Y(v)-3).toFixed(1)}" fill="#9aa4b2" font-size="11">${Math.round(v).toLocaleString()}</text>`;}
+ s+=`<text x="${W-P-4}" y="${H-4}" fill="#9aa4b2" font-size="11" text-anchor="end">${D(rows[n-1].d)}</text>`;
+ s+=`<text x="${P+2}" y="${H-4}" fill="#9aa4b2" font-size="11">${D(rows[0].d)}</text>`;
+ svg.innerHTML=s;}
 function tables(){
   const L=PAN.latest;
   const ev=PAN.events.slice(-40).reverse();

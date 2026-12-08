@@ -17,6 +17,8 @@ import hashlib
 import json
 import re
 import sys
+import urllib.parse
+import urllib.request
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -62,11 +64,38 @@ def comment_files():
     return out
 
 
+def yahoo_ohlc(symbol, rng="10y"):
+    """Yahoo chart 日線 OHLC → {YYYYMMDD: [open, high, low, close]}（給網站 K 線用）。"""
+    u = ("https://query1.finance.yahoo.com/v8/finance/chart/" + urllib.parse.quote(symbol)
+         + f"?range={rng}&interval=1d")
+    res = json.load(urllib.request.urlopen(
+        urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}), timeout=30))["chart"]["result"][0]
+    q = res["indicators"]["quote"][0]
+    ts = res["timestamp"]
+    out = {}
+    for i, s in enumerate(ts):
+        if q["close"][i] is None:
+            continue
+        d = datetime.fromtimestamp(s).strftime("%Y%m%d")
+        vals = []
+        ok = True
+        for k in ("open", "high", "low", "close"):
+            v = (q.get(k) or [None] * len(ts))[i]
+            if v is None:
+                ok = False
+                break
+            vals.append(round(v, 2))
+        if ok:
+            out[d] = vals
+    return out
+
+
 def main():
     labels = load_labels()
     cfiles = comment_files()
     twii = yc.yahoo_chart("^TWII", "10y")
     vix = yc.yahoo_chart("^VIX", "10y")
+    ohlc = yahoo_ohlc("^TWII")
     days = sorted(twii)
     didx = {d: i for i, d in enumerate(days)}
     vdays = sorted(vix)
@@ -167,6 +196,7 @@ def main():
             partial = True
         dual = bool(gate and c_pct is not None and c_pct >= 90)
         row = {"d": day, "taiex": round(close, 2), "chg": chg, "dd60": dd60, "gate": gate,
+               "ohl": ohlc.get(day),
                "vix": vix_prev, "vixp": vix_pct, "fear5": f5 if f5 is not None else None,
                "cp": c_pct, "temp": temp, "partial": partial, "tx": tx, "dual": dual,
                "mkt": int(r.get("mkt", 0)), "fear": int(r.get("fear", 0)),
