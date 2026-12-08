@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>恐慌指數｜三頻道留言×市場對照</title>
+<style>
+:root{--bg:#12161d;--card:#1b2230;--ink:#e8eaed;--muted:#9aa4b2;--accent:#5aa9ff;--up:#f2705f;--down:#3fbf85;--warn:#e6b055;--rule:#2a3446}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;line-height:1.6}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;margin:8px 0 4px}
+h2{font-size:1.1rem;border-left:4px solid var(--accent);padding-left:10px;margin:28px 0 12px}
+.sub{color:var(--muted);font-size:.85rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:16px 0}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
+.card .k{color:var(--muted);font-size:.8rem}
+.card .v{font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}
+.card .d{font-size:.8rem;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.85rem;background:var(--card);border-radius:10px;overflow:hidden}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums}
+th{color:var(--muted);font-weight:600;background:#202939}
+td:first-child,th:first-child{text-align:left}
+.up{color:var(--up)}.down{color:var(--down)}
+.note{background:var(--card);border:1px solid var(--rule);border-radius:10px;padding:12px 16px;font-size:.85rem;color:var(--muted);margin:14px 0}
+footer{color:var(--muted);font-size:.78rem;margin-top:32px;border-top:1px solid var(--rule);padding-top:12px}
+@media(max-width:600px){th:nth-child(n+7),td:nth-child(n+7){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>恐慌指數｜三頻道留言 × 市場對照</h1>
+<div class="sub">哲哲（s178）・股癌（Gooaye）・陳昆仁（daren888）YouTube 留言日彙總，對照加權收盤與前一晚 VIX。每日 06:00／18:00（台北）更新。</div>
+<div id="status" class="note">載入資料中…</div>
+<div class="cards" id="cards"></div>
+<h2>每日彙總（最近 30 個上傳日）</h2>
+<div style="overflow-x:auto"><table id="tbl">
+<thead><tr><th>上傳日</th><th>加權</th><th>漲跌%</th><th>前一晚VIX</th><th>哲哲留言</th><th>股癌留言</th><th>昆仁留言</th><th>提問</th><th>看空詞</th><th>樣板%</th></tr></thead>
+<tbody></tbody></table></div>
+<div class="note">週六／休日上傳沒有當日行情，市場欄位照「發留言前最近一次收盤」錨定；留言情緒為關鍵字口徑（排除打卡樣板與頻道本人留言），非投資建議。歷史統計不代表未來。</div>
+<footer id="foot"></footer>
+</div>
+<script>
+const fmt=n=>n==null?"—":n.toLocaleString("en-US");
+const pc=n=>n==null?"—":(n>0?"+":"")+n.toFixed(2);
+const cls=n=>n==null?"":(n>0?"up":(n<0?"down":""));
+fetch("data/daily.json?t="+Date.now()).then(r=>r.json()).then(d=>{
+  const days=Object.keys(d.channels).sort().slice(-30).reverse();
+  const tb=document.querySelector("#tbl tbody");
+  let sumQ=0,sumB=0,sumL=0,sumN=0;
+  for(const k of days){
+    const c=d.channels[k],m=c.market;
+    let n=0,q=0,b=0,l=0,loy=0;
+    for(const h of ["s178","gooaye","daren888"]){const x=c.by_channel[h];if(x){n+=x.n;q+=x.q;b+=x.bear;l+=x.loyal;if(x.n)loy+=x.loyal;}}
+    sumQ+=q;sumB+=b;sumL+=l;sumN+=n;
+    const tw=m.twii,vg=m.vix_prev;
+    const chg=tw?tw[1]:null;
+    const tr=document.createElement("tr");
+    tr.innerHTML=`<td>${k.slice(0,4)}-${k.slice(4,6)}-${k.slice(6)}</td>`+
+      `<td>${tw?fmt(tw[0]):"—"}</td><td class="${cls(chg)}">${tw?pc(chg):"—"}</td>`+
+      `<td>${vg?fmt(vg[0]):"—"}</td>`+
+      `<td>${c.by_channel.s178?fmt(c.by_channel.s178.n):"—"}</td>`+
+      `<td>${c.by_channel.gooaye?fmt(c.by_channel.gooaye.n):"—"}</td>`+
+      `<td>${c.by_channel.daren888?fmt(c.by_channel.daren888.n):"—"}</td>`+
+      `<td>${fmt(q)}</td><td>${fmt(b)}</td><td>${n?Math.round(100*l/n)+"%":"—"}</td>`;
+    tb.appendChild(tr);
+  }
+  const latest=days[0]?d.channels[days[0]]:null;
+  const cards=document.getElementById("cards");
+  if(latest){
+    const m=latest.market,tw=m.twii,vg=m.vix_prev;
+    cards.innerHTML=
+      `<div class="card"><div class="k">加權收盤（${days[0].slice(0,4)}-${days[0].slice(4,6)}-${days[0].slice(6)}）</div><div class="v ${cls(tw?tw[1]:null)}">${tw?fmt(tw[0]):"—"}</div><div class="d ${cls(tw?tw[1]:null)}">${tw?pc(tw[1])+"%":""}</div></div>`+
+      `<div class="card"><div class="k">前一晚 VIX</div><div class="v">${vg?fmt(vg[0]):"—"}</div><div class="d">${vg?pc(vg[1])+"%":""}</div></div>`+
+      `<div class="card"><div class="k">最近30日上傳日留言總數</div><div class="v">${fmt(sumN)}</div><div class="d">提問 ${fmt(sumQ)}｜看空詞 ${fmt(sumB)}</div></div>`;
+  }
+  document.getElementById("status").textContent="資料產生時間："+d.generated_at+"（台北）｜滚动视窗："+d.window_days+" 天｜全史資料并入中";
+  document.getElementById("foot").textContent="來源：YouTube 留言（yt-dlp）、Yahoo ^TWII／^VIX。自動計算，可能有誤；不是投資建議。";
+}).catch(e=>{document.getElementById("status").textContent="資料載入失敗："+e+"（尚未有資料或尚未 push）";});
+</script>
+</body>
+</html>
