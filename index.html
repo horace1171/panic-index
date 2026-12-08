@@ -48,6 +48,10 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 <svg id="tempChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg>
 <div class="note">虛線＝門檻 80／90／95（分級借用原站慣例：&lt;80 平常・80–85 留意・85–90 偏恐慌・90–95 恐慌・≥95 極度恐慌）。灰底＝加權距 60 日高點跌 ≥10% 的閘門段。圓點＝事件（藍=temp≥90、橘=temp≥95、紅=雙重確認）。尾端倍數無上限：恐慌不設頂，強度看「是過去 250 日最大值的幾倍」。</div>
 
+<h2>前一晚 VIX 走勢</h2>
+<svg id="vixChart" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg>
+<div class="note">橘線＝前一晚 VIX（留言日之前最近一個美股收盤）；灰底＝加權閘門段（距 60 日高點 ≥10%）。溫度的 VIX 百分位就是從这条线算的——VIX 在暴跌後通常維持偏高數日，所以「溫度高」與「市場反彈」可以同時发生，这不矛盾：量的是恐懼強度，不是当日方向。</div>
+
 <h2>加權指數與閘門</h2>
 <svg id="pxChart" viewBox="0 0 1000 220" preserveAspectRatio="none"></svg>
 
@@ -89,8 +93,8 @@ function kpi(latest){
    `<div class="card"><div class="k">恐慌5日（恐慌＋焦虑留言）</div><div class="v">${F(latest.fear5)}</div><div class="d">三頻道合計</div></div>`+
    `<div class="card"><div class="k">雙重確認</div><div class="v ${latest.dual?"up":""}">${latest.dual?"達標":"未達標"}</div><div class="d">閘門≥10% 且留言百分位≥90</div></div>`;
 }
-function chart(svgId,rows,yMax,yMin,fmtY){
-  const svg=document.getElementById(svgId);const W=1000,H=svgId==="tempChart"?300:220,P=8;
+function chart(svgId,rows,yMax,yMin,fmtY,key,color){
+  const svg=document.getElementById(svgId);const W=1000,H=svgId==="tempChart"?300:(svgId==="vixChart"?200:220),P=8;
   const n=rows.length;if(!n){svg.innerHTML="";return;}
   const X=i=>P+(W-2*P)*(n===1?0.5:i/(n-1));
   const Y=v=>{const t=(v-yMin)/(yMax-yMin||1);return H-P-(H-2*P)*t;};
@@ -99,10 +103,9 @@ function chart(svgId,rows,yMax,yMin,fmtY){
   let st=null;
   for(let i=0;i<=n;i++){const g=i<n&&rows[i].gate;if(g&&st===null)st=i;if((!g||i===n)&&st!==null){s+=`<rect x="${X(st)}" y="${P}" width="${Math.max(X(i-1)-X(st),1)}" height="${H-2*P}" fill="#2a3446" opacity="0.55"/>`;st=null;}}
   // line(s)
-  const key=svgId==="tempChart"?"temp":"taiex";
   let pts=[],dots="";
   for(let i=0;i<n;i++){const v=rows[i][key];if(v==null)continue;pts.push(`${X(i).toFixed(1)},${Y(v).toFixed(1)}`);}
-  s+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${svgId==="tempChart"?"#5aa9ff":"#e8eaed"}" stroke-width="1.6"/>`;
+  s+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="1.6"/>`;
   if(svgId==="tempChart"){
     for(const th of [80,90,95])s+=`<line x1="${P}" x2="${W-P}" y1="${Y(th)}" y2="${Y(th)}" stroke="#9aa4b2" stroke-width="0.7" stroke-dasharray="5 5" opacity="0.6"/>`;
     for(const e of (PAN.events||[])){const i=rows.findIndex(r=>r.d===e.d);if(i<0)continue;const c=e.type==="dual"?"#f2705f":e.type==="temp95"?"#e6b055":"#5aa9ff";const yv=svgId==="tempChart"?rows[i].temp:null;if(yv!=null)dots+=`<circle cx="${X(i)}" cy="${Y(yv)}" r="3.4" fill="${c}"/>`;}
@@ -122,10 +125,12 @@ function draw(){
   const from=RANGE?Math.max(0,rows.length-RANGE):0;
   const w=rows.slice(from);
   const temps=w.map(r=>r.temp).filter(v=>v!=null);
-  chart("tempChart",w,Math.max(100,(temps.length?Math.max(...temps):100)+3),0,v=>Math.round(v));
+  chart("tempChart",w,Math.max(100,(temps.length?Math.max(...temps):100)+3),0,v=>Math.round(v),"temp","#5aa9ff");
+  const vx=w.map(r=>r.vix).filter(v=>v!=null);
+  chart("vixChart",w,vx.length?Math.max(...vx)*1.08+2:40,0,v=>Math.round(v),"vix","#e6b055");
   const px=w.map(r=>r.taiex).filter(v=>v!=null);
   const lo=Math.min(...px)*0.995,hi=Math.max(...px)*1.005;
-  chart("pxChart",w,hi,lo,v=>Math.round(v).toLocaleString());
+  chart("pxChart",w,hi,lo,v=>Math.round(v).toLocaleString(),"taiex","#e8eaed");
 }
 function tables(){
   const L=PAN.latest;
