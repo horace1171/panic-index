@@ -188,26 +188,28 @@ def main():
             j = i + k
             e[key] = round(100 * (series[j]["taiex"] / series[i]["taiex"] - 1), 2) if j < len(series) else None
         # 跌深配对：dd60 最近 10 日，排除事件±20日与其他事件日
+        # （候选日的 ret20 用 series 的 taiex 现算——series 列本来没有 ret20 栏）
         cands = []
         for row in series:
             j2 = dset[row["d"]]
-            if abs(j2 - i) <= 20 or row["d"] in ev_days or row.get("ret20") is None:
+            if abs(j2 - i) <= 20 or row["d"] in ev_days or j2 + 20 >= len(series):
                 continue
-            if e.get("ret20") is not None:
-                cands.append((abs(row["dd60"] - e["dd60"]), row))
+            r20 = 100 * (series[j2 + 20]["taiex"] / row["taiex"] - 1)
+            cands.append((abs(row["dd60"] - e["dd60"]), r20))
         cands.sort(key=lambda x: x[0])
         pair = [c[1] for c in cands[:10]]
-        e["excess20"] = round(e["ret20"] - sum(p["ret20"] for p in pair) / len(pair), 2) if (pair and e.get("ret20") is not None) else None
+        e["excess20"] = round(e["ret20"] - sum(pair) / len(pair), 2) if (pair and e.get("ret20") is not None) else None
         e["pair_n"] = len(pair)
     summary = {}
     for t in ("temp90", "temp95", "dual"):
         es = [e for e in events if e["type"] == t and e.get("ret20") is not None]
         if es:
+            ex = [e["excess20"] for e in es if e.get("excess20") is not None]
             summary[t] = {"n": len(es),
                           "ret5": round(sum(e["ret5"] for e in es if e.get("ret5") is not None) / max(len(es), 1), 2),
                           "ret20": round(sum(e["ret20"] for e in es) / len(es), 2),
                           "ret60": round(sum(e["ret60"] for e in es if e.get("ret60") is not None) / max(len(es), 1), 2),
-                          "excess20": round(sum(e["excess20"] for e in es if e.get("excess20") is not None) / max(len(es), 1), 2)}
+                          "excess20": round(sum(ex) / len(ex), 2) if ex else None}
     latest = next((row for row in reversed(series) if row["temp"] is not None), series[-1])
     out = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),

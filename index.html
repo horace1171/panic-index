@@ -142,7 +142,7 @@ function tables(){
   document.getElementById("bt").innerHTML=Object.keys(bt).length?
    `<table><thead><tr><th>事件類型</th><th>n</th><th>平均5日</th><th>平均20日</th><th>平均60日</th><th>跌深配對超額20日</th></tr></thead><tbody>`+
     Object.entries(bt).map(([k,v])=>{const nm=k==="dual"?"雙重確認":k==="temp95"?"溫度≥95":"溫度≥90";
-     return `<tr><td>${nm}</td><td>${v.n}</td><td class="${CL(v.ret5)}">${PC(v.ret5)}%</td><td class="${CL(v.ret20)}">${PC(v.ret20)}%</td><td class="${CL(v.ret60)}">${PC(v.ret60)}%</td><td class="${CL(v.excess20)}">${PC(v.excess20)}pp</td></tr>`;}).join("")+`</tbody></table><div class="note">样本少、未做 p 值（v1）；跌深配對＝距 60 日高點跌幅最接近的 10 個非事件日（排除事件±20日）。歷史統計不代表未來。</div>`:
+     return `<tr><td>${nm}</td><td>${v.n}</td><td class="${CL(v.ret5)}">${PC(v.ret5)}%</td><td class="${CL(v.ret20)}">${PC(v.ret20)}%</td><td class="${CL(v.ret60)}">${PC(v.ret60)}%</td><td class="${CL(v.excess20)}">${v.excess20==null?"—":PC(v.excess20)+"pp"}</td></tr>`;}).join("")+`</tbody></table><div class="note">样本少、未做 p 值（v1）；跌深配對＝距 60 日高點跌幅最接近的 10 個非事件日（排除事件±20日）。歷史統計不代表未來。</div>`:
    '<div class="note">尚無可回測事件：溫度需要 AI 判讀覆蓋 ≥50% 且留言資料滿 60 個交易日才会出數。全史判讀完成後自動出現。</div>';
   const dr=PAN.series.slice(-30).reverse();
   document.querySelector("#daily tbody").innerHTML=dr.map(r=>
