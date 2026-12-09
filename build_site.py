@@ -103,7 +103,7 @@ def main():
     # 每日计数（依上传日→归属性交易日）
     per_day = defaultdict(lambda: defaultdict(float))   # day -> metric -> value
     ch_sent = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))  # day -> channel -> sent -> n（股市相关）
-    day_items = defaultdict(list)   # day -> [{t,c,s,l}]（股市相关原文，供网站 drilldown）
+    day_items = defaultdict(list)   # day -> [{t,c,s,l}]（股市相關原文，供網站 drilldown）
     authors = defaultdict(set)
     n_raw = n_cta = n_unlab = 0
     first_day = None
@@ -204,7 +204,7 @@ def main():
                "q": int(r.get("q", 0)), "tot": int(r.get("tot", 0)),
                "views": int(r.get("views", 0)), "authors": len(authors.get(day, ()))}
         series.append(row)
-        # 事件：temp 穿越 90／dual episode 起点（只在双组件齐备、非 partial 时才记事件）
+        # 事件：temp 穿越 90／dual episode 啟動點（只在雙元件齊備、非 partial 時才記事件）
         if temp is not None and not partial:
             if prev_temp is not None and prev_temp < 90 and temp >= 90:
                 events.append({"d": day, "type": "temp90", "temp": temp, "dd60": dd60, "dual": dual})
@@ -259,11 +259,11 @@ def main():
         "events": events, "backtest": summary, "series": series,
         "defs": [
             "恐慌溫度 temp＝(留言百分位 cp＋前一晚VIX百分位)÷2，0–100；百分位＝fear5 與過去≤250個交易日比（至少60天才出數）",
-            "fear5＝近5個交易日『恐慌＋焦慮』留言数（AI 判读，先排除打卡／本人留言，去重后判读）",
-            "尾端倍數 tail_x＝当日 fear5÷過去250日最大 fear5，無上限（恐慌不設頂）",
+            "fear5＝近5個交易日『恐慌＋焦慮』留言數（AI 判讀，先排除打卡／本人留言，去重後判讀）",
+            "尾端倍數 tail_x＝當日 fear5÷過去250日最大 fear5，無上限（恐慌不設頂）",
             "閘門：加權距60日高點跌幅≥10%；雙重確認＝閘門達標且留言百分位≥90（v1 定義）",
             "週六／休日上傳的留言歸到下一個交易日；前一晚VIX＝留言日之前最近一個美股收盤",
-            "回測 v1：事件日往前5/20/60日加權報酬；跌深配對＝dd60最接近的10個非事件日（排除±20日）；样本少，僅供參考",
+            "回測 v1：事件日往前5/20/60日加權報酬；跌深配對＝dd60最接近的10個非事件日（排除±20日）；樣本少，僅供參考",
             "AI 判讀為單判（非雙重盲判），未附理由；判讀時不看市場資料（盲測），市場對照為事後 join",
             "歷史統計不代表未來，也不是投資建議",
             "三頻道情緒分布（channels.json）＝股市相關留言的 AI 情緒計數，逐日逐頻道；原文（comments/<日>.json）只收股市相關、按讚前 300 則",

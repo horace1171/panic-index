@@ -40,6 +40,10 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 .cmt .meta{color:var(--muted);font-size:.74rem;margin-bottom:2px}
 .chtag{display:inline-block;border-radius:6px;padding:0 6px;font-size:.72rem;margin-right:4px;background:var(--card2);border:1px solid var(--rule)}
 .sq{display:inline-block;width:9px;height:9px;border-radius:2px;margin:0 4px 0 10px}
+.cwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.cwrap svg{min-width:680px}
+#ev td:first-child,#daily td:first-child{position:sticky;left:0;background:var(--card)}
+#ev th:first-child,#daily th:first-child{position:sticky;left:0;background:var(--card2)}
 @media(max-width:640px){.hideS{display:none}}
 </style>
 </head>
@@ -54,15 +58,15 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 <div class="btns" id="rangeBtns">
 <button data-r="m">這個月</button><button data-r="90" class="on">近三個月</button><button data-r="180">半年</button><button data-r="365">一年</button><button data-r="0">全部</button>
 </div>
-<svg id="tempChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg>
+<div class="cwrap"><svg id="tempChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
 <div class="note">虛線＝門檻 80／90／95（分級借用原站慣例：&lt;80 平常・80–85 留意・85–90 偏恐慌・90–95 恐慌・≥95 極度恐慌）。灰底＝加權距 60 日高點跌 ≥10% 的閘門段。圓點＝事件（藍=temp≥90、橘=temp≥95、紅=雙重確認）。尾端倍數無上限：恐慌不設頂，強度看「是過去 250 日最大值的幾倍」。範圍鍵縮放全部四張圖。</div>
 
 <h2>前一晚 VIX 走勢</h2>
-<svg id="vixChart" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg>
-<div class="note">橘線＝前一晚 VIX（留言日之前最近一個美股收盤）；灰底＝加權閘門段（距 60 日高點 ≥10%）。溫度的 VIX 百分位就是從这条线算的——VIX 在暴跌後通常維持偏高數日，所以「溫度高」與「市場反彈」可以同時发生，这不矛盾：量的是恐懼強度，不是当日方向。</div>
+<div class="cwrap"><svg id="vixChart" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg></div>
+<div class="note">橘線＝前一晚 VIX（留言日之前最近一個美股收盤）；灰底＝加權閘門段（距 60 日高點 ≥10%）。溫度的 VIX 百分位就是從這條線算的——VIX 在暴跌後通常維持偏高數日，所以「溫度高」與「市場反彈」可以同時發生，這不矛盾：量的是恐懼強度，不是當日方向。</div>
 
 <h2>加權指數與閘門</h2>
-<svg id="pxChart" viewBox="0 0 1000 220" preserveAspectRatio="none"></svg>
+<div class="cwrap"><svg id="pxChart" viewBox="0 0 1000 220" preserveAspectRatio="none"></svg></div>
 <div class="note">K 線＝日線開高低收（紅漲綠跌），灰底＝閘門段（加權距 60 日高點跌 ≥10%）。三張圖共用時間軸：滑鼠移上去看當日明細（加權收盤、漲跌、前一晚 VIX 與百分位、恐慌5日、留言百分位），<b>點一下</b>該日就在下方「單日 drilldown」顯示情緒分布與原始留言。</div>
 
 <h2>單日 drilldown <span class="badge" id="drillBadge">尚未選擇</span></h2>
@@ -79,7 +83,7 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 <button data-m="fear" class="on">恐慌群佔比</button><button data-m="net">多−空差</button><button data-m="bull">看多佔比</button><button data-m="bear">看空佔比</button>
 </div>
 <div class="slegend" id="chLegend"><span class="sq" style="background:#e8eaed"></span>合計<span class="sq" style="background:#5aa9ff"></span>哲哲<span class="sq" style="background:#e6b055"></span>股癌<span class="sq" style="background:#3fbf85"></span>昆仁</div>
-<svg id="chChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg>
+<div class="cwrap"><svg id="chChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
 <div class="note" id="chNote"></div>
 
 <h2>回測（v1：事件日往前報酬）</h2>
@@ -92,7 +96,7 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 
 <h2>每日資料（最近 30 個交易日）</h2>
 <div style="overflow-x:auto"><table id="daily">
-<thead><tr><th>日期</th><th>加權</th><th>漲跌%</th><th>距高點%</th><th>前一晚VIX</th><th>恐慌5日</th><th>留言百分位</th><th>溫度</th><th>尾端倍數</th><th class="hideS">股市相关</th><th class="hideS">恐慌群</th><th class="hideS">提問</th></tr></thead>
+<thead><tr><th>日期</th><th>加權</th><th>漲跌%</th><th>距高點%</th><th>前一晚VIX</th><th>恐慌5日</th><th>留言百分位</th><th>溫度</th><th>尾端倍數</th><th class="hideS">股市相關</th><th class="hideS">恐慌群</th><th class="hideS">提問</th></tr></thead>
 <tbody></tbody></table></div>
 
 <details><summary>口径與限制（全部列出來，不藏）</summary><div id="defs"></div></details>
@@ -109,7 +113,7 @@ const PC=n=>n==null?"—":(n>0?"+":"")+Number(n).toFixed(2);
 const CL=n=>n==null?"":(n>0?"up":(n<0?"down":""));
 const D=s=>s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6);
 const LV=t=>t==null?["資料不足",""]:t<80?["平常",""]:t<85?["留意","warn"]:t<90?["偏恐慌","warn"]:t<95?["恐慌","up"]:["極度恐慌","up"];
-let PAN=null,RANGEK="90",CUR=[],CHD=null,CHBTN="all",HOOKED=false,VIEW="line",METRIC="fear",CHROWS=[];
+let PAN=null,RANGEK="90",CUR=[],CHD=null,CHBTN="all",HOOKED=false,VIEW="line",METRIC="fear",CHROWS=[],CURDAY=null;
 const CHLINE={all:"#e8eaed",s178:"#5aa9ff",gooaye:"#e6b055",daren888:"#3fbf85"};
 const SENTC={"恐慌":"#f2705f","看空":"#e6b055","看多":"#3fbf85","焦慮":"#5aa9ff","中立":"#9aa4b2","NA":"#5b6577"};
 const SENTK=["恐慌","看空","看多","焦慮","中立"];
@@ -126,7 +130,7 @@ function attachHover(id){const svg=document.getElementById(id);
  svg.addEventListener("mousemove",ev=>{const r=dayAt(svg,ev);if(r)showTip(r,ev);});
  svg.addEventListener("mouseleave",()=>{document.getElementById("tip").style.display="none";});
  svg.addEventListener("click",ev=>{const r=dayAt(svg,ev);if(r)selectDay(r.d);});}
-function selectDay(d){document.getElementById("drillBadge").textContent=D(d);
+function selectDay(d){CURDAY=d;document.getElementById("drillBadge").textContent=D(d);
  const r=PAN.series.find(x=>x.d===d);if(!r)return;
  const el=document.getElementById("drill");
  el.innerHTML=`<b>${D(d)}</b>｜溫度 ${r.temp==null?"—":r.temp}｜加權 ${F(r.taiex)}（${PC(r.chg)}%）｜前一晚 VIX ${F(r.vix)}｜恐慌5日 ${F(r.fear5)} <span style="color:var(--muted)">載入原文中…</span>`;
@@ -227,13 +231,13 @@ function drawStack(){const svg=document.getElementById("chChart");
 }
 function kpi(latest){
   const [lv,lc]=LV(latest.temp);
-  const part=latest.partial?'<div class="d warn">單组件（AI 判讀中）</div>':"";
+  const part=latest.partial?'<div class="d warn">單元件（AI 判讀中）</div>':"";
   document.getElementById("kpis").innerHTML=
    `<div class="card"><div class="k">恐慌溫度（${D(latest.d)}）</div><div class="v ${lc}">${latest.temp==null?"—":latest.temp}<span style="font-size:.8rem;color:var(--muted)">/100</span></div><div class="d ${lc}">${lv}</div>${part}</div>`+
    `<div class="card"><div class="k">尾端倍數（無上限）</div><div class="v">${latest.tx==null?"—":"×"+latest.tx}</div><div class="d">恐慌5日 ÷ 過去250日最大</div></div>`+
    `<div class="card"><div class="k">加權距 60 日高點</div><div class="v ${latest.dd60<=-10?"up":""}">${PC(latest.dd60)}%</div><div class="d">${latest.gate?'閘門達標（≥10%）':'閘門未達標'}</div></div>`+
    `<div class="card"><div class="k">前一晚 VIX</div><div class="v">${F(latest.vix)}</div><div class="d">百分位 ${latest.vixp==null?"—":latest.vixp}</div></div>`+
-   `<div class="card"><div class="k">恐慌5日（恐慌＋焦虑留言）</div><div class="v">${F(latest.fear5)}</div><div class="d">三頻道合計</div></div>`+
+   `<div class="card"><div class="k">恐慌5日（恐慌＋焦慮留言）</div><div class="v">${F(latest.fear5)}</div><div class="d">三頻道合計</div></div>`+
    `<div class="card"><div class="k">雙重確認</div><div class="v ${latest.dual?"up":""}">${latest.dual?"達標":"未達標"}</div><div class="d">閘門≥10% 且留言百分位≥90</div></div>`;
 }
 function chart(svgId,rows,yMax,yMin,fmtY,key,color){
@@ -305,16 +309,22 @@ function drawCandles(rows){const svg=document.getElementById("pxChart");const W=
  svg.innerHTML=s;}
 function tables(){
   const L=PAN.latest;
-  const ev=PAN.events.slice(-40).reverse();
-  document.querySelector("#ev tbody").innerHTML=ev.map(e=>{
-    const nm=e.type==="dual"?"雙重確認":e.type==="temp95"?"溫度≥95":"溫度≥90";
-    return `<tr><td>${D(e.d)}</td><td>${nm}${e.dual&&e.type!=="dual"?"＋雙重":""}</td><td>${e.temp}</td><td class="up">${PC(e.dd60)}%</td><td class="${CL(e.ret5)}">${PC(e.ret5)}%</td><td class="${CL(e.ret20)}">${PC(e.ret20)}%</td><td class="${CL(e.ret60)}">${PC(e.ret60)}%</td><td class="hideS ${CL(e.excess20)}">${e.excess20==null?"—":PC(e.excess20)+"pp"}</td></tr>`;}).join("")||'<tr><td colspan="8">目前沒有可靠事件（AI 判讀完成後自動出現）</td></tr>';
+  // 事件表 v2：同日多筆（跨多個門檻）合併為一列，類型串接顯示
+  const rank={temp90:0,temp95:1,dual:2};
+  const byD={};for(const e of (PAN.events||[])){(byD[e.d]=byD[e.d]||[]).push(e);}
+  const ev=Object.keys(byD).sort().slice(-40).reverse().map(d=>{
+    const list=byD[d];
+    const e=list.slice().sort((a,b)=>rank[a.type]-rank[b.type])[list.length-1];
+    const nm=list.map(x=>x.type==="dual"?"雙重確認":x.type==="temp95"?"溫度≥95":"溫度≥90").join("＋");
+    return {e,nm};});
+  document.querySelector("#ev tbody").innerHTML=ev.map(({e,nm})=>{
+    return `<tr><td>${D(e.d)}</td><td>${nm}</td><td>${e.temp}</td><td class="up">${PC(e.dd60)}%</td><td class="${CL(e.ret5)}">${PC(e.ret5)}%</td><td class="${CL(e.ret20)}">${PC(e.ret20)}%</td><td class="${CL(e.ret60)}">${PC(e.ret60)}%</td><td class="hideS ${CL(e.excess20)}">${e.excess20==null?"—":PC(e.excess20)+"pp"}</td></tr>`;}).join("")||'<tr><td colspan="8">目前沒有可靠事件（AI 判讀完成後自動出現）</td></tr>';
   const bt=PAN.backtest;
   document.getElementById("bt").innerHTML=Object.keys(bt).length?
    `<table><thead><tr><th>事件類型</th><th>n</th><th>平均5日</th><th>平均20日</th><th>平均60日</th><th>跌深配對超額20日</th></tr></thead><tbody>`+
     Object.entries(bt).map(([k,v])=>{const nm=k==="dual"?"雙重確認":k==="temp95"?"溫度≥95":"溫度≥90";
-     return `<tr><td>${nm}</td><td>${v.n}</td><td class="${CL(v.ret5)}">${PC(v.ret5)}%</td><td class="${CL(v.ret20)}">${PC(v.ret20)}%</td><td class="${CL(v.ret60)}">${PC(v.ret60)}%</td><td class="${CL(v.excess20)}">${v.excess20==null?"—":PC(v.excess20)+"pp"}</td></tr>`;}).join("")+`</tbody></table><div class="note">样本少、未做 p 值（v1）；跌深配對＝距 60 日高點跌幅最接近的 10 個非事件日（排除事件±20日）。歷史統計不代表未來。</div>`:
-    '<div class="note">尚無可回測事件：溫度需要 AI 判讀覆蓋 ≥50% 且留言資料滿 60 個交易日才会出數。全史判讀完成後自動出現。</div>';
+     return `<tr><td>${nm}</td><td>${v.n}</td><td class="${CL(v.ret5)}">${PC(v.ret5)}%</td><td class="${CL(v.ret20)}">${PC(v.ret20)}%</td><td class="${CL(v.ret60)}">${PC(v.ret60)}%</td><td class="${CL(v.excess20)}">${v.excess20==null?"—":PC(v.excess20)+"pp"}</td></tr>`;}).join("")+`</tbody></table><div class="note">樣本少、未做 p 值（v1）；跌深配對＝距 60 日高點跌幅最接近的 10 個非事件日（排除事件±20日）。歷史統計不代表未來。v2（去重合併＋95% CI＋基準對照）見 backtest_v2.json。</div>`:
+    '<div class="note">尚無可回測事件：溫度需要 AI 判讀覆蓋 ≥50% 且留言資料滿 60 個交易日才會出數。全史判讀完成後自動出現。</div>';
   const dr=PAN.series.slice(-30).reverse();
   document.querySelector("#daily tbody").innerHTML=dr.map(r=>
    `<tr><td>${D(r.d)}${r.gate?' 🚧':''}</td><td>${F(r.taiex)}</td><td class="${CL(r.chg)}">${PC(r.chg)}</td><td class="${r.dd60<=-10?"up":""}">${PC(r.dd60)}%</td><td>${F(r.vix)}</td><td>${F(r.fear5)}</td><td>${r.cp==null?"—":r.cp}</td><td class="${LV(r.temp)[1]}">${r.temp==null?"—":r.temp}${r.partial?"*":""}</td><td>${r.tx==null?"—":"×"+r.tx}</td><td class="hideS">${F(r.mkt)}</td><td class="hideS">${F(r.fear)}</td><td class="hideS">${F(r.q)}</td></tr>`).join("");
@@ -322,9 +332,11 @@ function tables(){
   const st=PAN.stats;
   document.getElementById("cov").textContent="AI 判讀覆蓋 "+st.labeled_pct+"%";
   document.getElementById("gen").textContent=" 資料產生："+PAN.generated_at+"（台北）";
-  document.getElementById("foot").textContent="來源：YouTube 留言（yt-dlp＋本機 AI 判讀）、Yahoo ^TWII／^VIX、加權日線。自動計算，可能有誤；歷史統計不代表未來，也不是投資建議。*＝單组件溫度（另一组件資料不足）。";
+  document.getElementById("foot").textContent="來源：YouTube 留言（yt-dlp＋本機 AI 判讀）、Yahoo ^TWII／^VIX、加權日線。自動計算，可能有誤；歷史統計不代表未來，也不是投資建議。*＝單元件溫度（另一元件資料不足）。";
 }
 fetch("data/panic.json?t="+Date.now()).then(r=>r.json()).then(d=>{PAN=d;kpi(d.latest);draw();tables();
+  const lastEv=(d.events&&d.events.length)?d.events[d.events.length-1].d:null;
+  selectDay(lastEv||d.series[d.series.length-1].d);
   if(!HOOKED){HOOKED=true;["tempChart","vixChart","pxChart"].forEach(attachHover);
     document.getElementById("rangeBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;RANGEK=e.target.dataset.r;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));draw();drawCh();});
     document.getElementById("chBtns").addEventListener("click",e=>{if(e.target.tagName!=="BUTTON")return;CHBTN=e.target.dataset.ch;[...e.target.parentNode.children].forEach(b=>b.classList.toggle("on",b===e.target));drawCh();});
@@ -343,7 +355,7 @@ fetch("data/panic.json?t="+Date.now()).then(r=>r.json()).then(d=>{PAN=d;kpi(d.la
     chsvg.addEventListener("mouseleave",()=>{document.getElementById("tip").style.display="none";});
   }
 }).catch(e=>{document.getElementById("kpis").innerHTML='<div class="note">panic.json 載入失敗：'+e+'（build_site 尚未跑或尚未 push）</div>';});
-fetch("data/channels.json?t="+Date.now()).then(r=>r.json()).then(d=>{CHD=d;drawCh();}).catch(()=>{});
+fetch("data/channels.json?t="+Date.now()).then(r=>r.json()).then(d=>{CHD=d;drawCh();if(CURDAY)selectDay(CURDAY);}).catch(()=>{});
 fetch("data/daily.json?t="+Date.now()).then(r=>r.json()).then(d=>{
   const days=Object.keys(d.channels).sort().slice(-15).reverse();
   document.querySelector("#kw tbody").innerHTML=days.map(k=>{const c=d.channels[k];const m=c.market;
