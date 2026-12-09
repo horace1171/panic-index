@@ -60,7 +60,7 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 <button data-r="m">這個月</button><button data-r="90" class="on">近三個月</button><button data-r="180">半年</button><button data-r="365">一年</button><button data-r="0">全部</button>
 </div>
 <div class="cwrap"><svg id="tempChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
-<div class="note">虛線＝門檻 80／90／95（分級借用原站慣例：&lt;80 平常・80–85 留意・85–90 偏恐慌・90–95 恐慌・≥95 極度恐慌）。灰底＝加權距 60 日高點跌 ≥10% 的閘門段。圓點＝事件（藍=temp≥90、橘=temp≥95、紅=雙重確認）。尾端倍數無上限：恐慌不設頂，強度看「是過去 250 日最大值的幾倍」。範圍鍵縮放全部四張圖。</div>
+<div class="note">虛線＝門檻 80／90／95（分級借用原站慣例：&lt;80 平常・80–85 留意・85–90 偏恐慌・90–95 恐慌・≥95 極度恐慌）。灰底＝加權距 60 日高點跌 ≥10% 的閘門段。圓點＝事件（藍=temp≥90、橘=temp≥95、紅=雙重確認）。有標注的日子，滑鼠移上去會多一個 📌 框說明當日發生了什麼（標注＝data/event_notes.json，手動維護）。尾端倍數無上限：恐慌不設頂，強度看「是過去 250 日最大值的幾倍」。範圍鍵縮放全部四張圖。</div>
 
 <h2>前一晚 VIX 走勢</h2>
 <div class="cwrap"><svg id="vixChart" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg></div>
@@ -114,17 +114,17 @@ const PC=n=>n==null?"—":(n>0?"+":"")+Number(n).toFixed(2);
 const CL=n=>n==null?"":(n>0?"up":(n<0?"down":""));
 const D=s=>s.slice(0,4)+"-"+s.slice(4,6)+"-"+s.slice(6);
 const LV=t=>t==null?["資料不足",""]:t<80?["平常",""]:t<85?["留意","warn"]:t<90?["偏恐慌","warn"]:t<95?["恐慌","up"]:["極度恐慌","up"];
-let PAN=null,RANGEK="90",CUR=[],CHD=null,CHBTN="all",HOOKED=false,VIEW="line",METRIC="fear",CHROWS=[],CURDAY=null;
+let PAN=null,RANGEK="90",CUR=[],CHD=null,CHBTN="all",HOOKED=false,VIEW="line",METRIC="fear",CHROWS=[],CURDAY=null,NOTES={};
 const CHLINE={all:"#e8eaed",s178:"#5aa9ff",gooaye:"#e6b055",daren888:"#3fbf85"};
 const SENTC={"恐慌":"#f2705f","看空":"#e6b055","看多":"#3fbf85","焦慮":"#5aa9ff","中立":"#9aa4b2","NA":"#5b6577"};
 const SENTK=["恐慌","看空","看多","焦慮","中立"];
 const CHNAME={s178:"哲哲",gooaye:"股癌",daren888:"陳昆仁"};
 const esc=s=>(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function showTip(r,ev){const t=document.getElementById("tip");
- t.innerHTML=`<b>${D(r.d)}</b> <span style="color:var(--muted)">${LV(r.temp)[0]}</span><br>溫度 ${r.temp==null?"—":r.temp}｜尾端 ×${r.tx==null?"—":r.tx}<br>加權 ${F(r.taiex)}（${PC(r.chg)}%）｜距60日高點 ${PC(r.dd60)}%${r.gate?" 🚧":""}<br>前一晚 VIX ${F(r.vix)}（百分位 ${r.vixp==null?"—":r.vixp}）<br>恐慌5日 ${F(r.fear5)}｜留言百分位 ${r.cp==null?"—":r.cp}<br>留言 ${F(r.tot)}（股市相關 ${F(r.mkt)}）`;
+ t.innerHTML=`<b>${D(r.d)}</b> <span style="color:var(--muted)">${LV(r.temp)[0]}</span><br>溫度 ${r.temp==null?"—":r.temp}｜尾端 ×${r.tx==null?"—":r.tx}<br>加權 ${F(r.taiex)}（${PC(r.chg)}%）｜距60日高點 ${PC(r.dd60)}%${r.gate?" 🚧":""}<br>前一晚 VIX ${F(r.vix)}（百分位 ${r.vixp==null?"—":r.vixp}）<br>恐慌5日 ${F(r.fear5)}｜留言百分位 ${r.cp==null?"—":r.cp}<br>留言 ${F(r.tot)}（股市相關 ${F(r.mkt)}）`+(NOTES[r.d]?`<div style="margin-top:6px;padding:5px 8px;background:#202939;border-left:3px solid var(--warn);border-radius:4px">📌 當日發生什麼：${esc(NOTES[r.d])}</div>`:"");
  t.style.display="block";
  t.style.left=Math.min(ev.clientX+14,innerWidth-290)+"px";
- t.style.top=Math.min(ev.clientY+12,innerHeight-170)+"px";}
+ t.style.top=Math.min(ev.clientY+12,Math.max(8,innerHeight-t.offsetHeight-10))+"px";}
 function dayAt(svg,ev){if(!CUR.length)return null;const r=svg.getBoundingClientRect();
  const fx=Math.min(1,Math.max(0,(ev.clientX-r.left)/r.width));return CUR[Math.round(fx*(CUR.length-1))];}
 function attachHover(id){const svg=document.getElementById(id);
@@ -148,6 +148,7 @@ function sentBar(bd){const m={};let tot=0;
  return html;}
 function renderDrill(r,j){const el=document.getElementById("drill");
  let html=`<b>${D(r.d)}</b>｜溫度 ${r.temp==null?"—":r.temp}（${LV(r.temp)[0]}）｜加權 ${F(r.taiex)}（${PC(r.chg)}%）｜前一晚 VIX ${F(r.vix)}（百分位 ${r.vixp==null?"—":r.vixp}）｜恐慌5日 ${F(r.fear5)}<br>`;
+ if(NOTES[r.d])html+=`<div style="margin:6px 0;padding:6px 9px;background:var(--card2);border-left:3px solid var(--warn);border-radius:4px">📌 當日發生什麼：${esc(NOTES[r.d])}</div>`;
  const bd=CHD&&CHD.by_day?CHD.by_day[r.d]:null;
  html+=bd?sentBar(bd):`<div class="slegend">該日無 AI 情緒資料（早於留言資料起點或未判讀）。</div>`;
  if(j&&j.items&&j.items.length){
@@ -357,6 +358,7 @@ fetch("data/panic.json?t="+Date.now()).then(r=>r.json()).then(d=>{PAN=d;kpi(d.la
   }
 }).catch(e=>{document.getElementById("kpis").innerHTML='<div class="note">panic.json 載入失敗：'+e+'（build_site 尚未跑或尚未 push）</div>';});
 fetch("data/channels.json?t="+Date.now()).then(r=>r.json()).then(d=>{CHD=d;drawCh();if(CURDAY)selectDay(CURDAY);}).catch(()=>{});
+fetch("data/event_notes.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(d=>{NOTES=(d&&typeof d==="object")?d:{};if(CURDAY)selectDay(CURDAY);}).catch(()=>{});
 fetch("data/daily.json?t="+Date.now()).then(r=>r.json()).then(d=>{
   const days=Object.keys(d.channels).sort().slice(-15).reverse();
   document.querySelector("#kw tbody").innerHTML=days.map(k=>{const c=d.channels[k];const m=c.market;
