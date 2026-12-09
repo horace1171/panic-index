@@ -70,10 +70,14 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 <div class="note">虛線＝門檻 80／90／95（分級借用原站慣例：&lt;80 平常・80–85 留意・85–90 偏恐慌・90–95 恐慌・≥95 極度恐慌）。灰底＝加權距 60 日高點跌 ≥10% 的閘門段。圓點＝事件（藍=temp≥90、橘=temp≥95、紅=雙重確認）。有標注的日子，滑鼠移上去會多一個 📌 框說明當日發生了什麼（標注＝data/event_notes.json，手動維護）。尾端倍數無上限：恐慌不設頂，強度看「是過去 250 日最大值的幾倍」。範圍鍵設定所長；在圖上按住拖曳＝左右平移時間軸（三張主圖與情緒圖共用同一範圍），也可直接拖曳按鈕下方的粗卷軸。</div>
 
 <h2>前一晚 VIX 走勢</h2>
+<div class="hbar" title="拖曳平移時間軸"><div class="hthumb"></div></div>
+<div class="hbarlab"></div>
 <div class="cwrap"><svg id="vixChart" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg></div>
 <div class="note">橘線＝前一晚 VIX（留言日之前最近一個美股收盤）；灰底＝加權閘門段（距 60 日高點 ≥10%）。溫度的 VIX 百分位就是從這條線算的——VIX 在暴跌後通常維持偏高數日，所以「溫度高」與「市場反彈」可以同時發生，這不矛盾：量的是恐懼強度，不是當日方向。</div>
 
 <h2>加權指數與閘門</h2>
+<div class="hbar" title="拖曳平移時間軸"><div class="hthumb"></div></div>
+<div class="hbarlab"></div>
 <div class="cwrap"><svg id="pxChart" viewBox="0 0 1000 220" preserveAspectRatio="none"></svg></div>
 <div class="note">K 線＝日線開高低收（紅漲綠跌），灰底＝閘門段（加權距 60 日高點跌 ≥10%）。三張圖共用時間軸：滑鼠移上去看當日明細（加權收盤、漲跌、前一晚 VIX 與百分位、恐慌5日、留言百分位），<b>點一下</b>該日就在下方「單日 drilldown」顯示情緒分布與原始留言。</div>
 
@@ -152,12 +156,10 @@ function attachPan(id){const svg=document.getElementById(id);let drag=null;
  const up=()=>{if(drag&&drag.moved)SUPPRESS_CLICK=true;drag=null;svg.classList.remove("panning");};
   svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);}
 function syncHBar(){if(!PAN)return;const N=PAN.series.length;if(!N)return;const [sd,ed,a,b]=winRange();
- const th=document.getElementById("hthumb");
- th.style.left=(100*a/N).toFixed(3)+"%";
- th.style.width=(100*(b-a+1)/N).toFixed(3)+"%";
- const lab=document.getElementById("hbarlab");
- if(lab)lab.textContent=D(sd)+" → "+D(ed)+"（"+rangeLabel()+"）";}
-function attachHBar(){const bar=document.getElementById("hbar");const th=document.getElementById("hthumb");let drag=null;
+ document.querySelectorAll(".hbar").forEach(bar=>{const th=bar.querySelector(".hthumb");if(!th)return;
+  th.style.left=(100*a/N).toFixed(3)+"%";th.style.width=(100*(b-a+1)/N).toFixed(3)+"%";});
+ document.querySelectorAll(".hbarlab").forEach(l=>{l.textContent=D(sd)+" → "+D(ed)+"（"+rangeLabel()+"）";});}
+function attachHBar(){document.querySelectorAll(".hbar").forEach(bar=>{const th=bar.querySelector(".hthumb");let drag=null;
  th.addEventListener("pointerdown",ev=>{if(!PAN)return;drag={x:ev.clientX,end:PAN_END==null?PAN.series.length-1:PAN_END};
   try{th.setPointerCapture(ev.pointerId);}catch(_){}ev.preventDefault();});
  th.addEventListener("pointermove",ev=>{if(!drag||!PAN)return;const r=bar.getBoundingClientRect();const N=PAN.series.length;
@@ -170,7 +172,8 @@ function attachHBar(){const bar=document.getElementById("hbar");const th=documen
  bar.addEventListener("pointerdown",ev=>{if(ev.target===th||!PAN)return;
   const r=bar.getBoundingClientRect();const i=Math.round((ev.clientX-r.left)/Math.max(r.width,1)*(PAN.series.length-1));
   const [, , a, b]=winRange();const half=Math.floor((b-a+1)/2);
-  PAN_END=Math.max(0,Math.min(PAN.series.length-1,i+half));draw();});}
+  PAN_END=Math.max(0,Math.min(PAN.series.length-1,i+half));draw();});
+ });}
 function selectDay(d){CURDAY=d;document.getElementById("drillBadge").textContent=D(d);
  const r=PAN.series.find(x=>x.d===d);if(!r)return;
  const el=document.getElementById("drill");
