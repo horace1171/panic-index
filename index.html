@@ -68,6 +68,7 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 <div class="hbar" id="hbar" title="拖曳平移時間軸"><div class="hthumb" id="hthumb"></div></div>
 <div class="hbarlab" id="hbarlab"></div>
 <div class="cwrap"><svg id="tempChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
+<div class="note" style="margin-top:2px"><b style="color:#5aa9ff">藍線</b>＝恐慌溫度（三元件平均）｜<b style="color:#b48ee6">紫線</b>＝PTT 恐慌百分位｜虛線＝門檻 80／90／95｜灰底＝閘門段（距60日高點跌≥10%）｜圓點＝事件：<b style="color:#5aa9ff">藍</b>=temp≥90、<b style="color:#e6b055">橘</b>=temp≥95、<b style="color:#f2705f">紅</b>=雙重確認</div>
 <div class="note">虛線＝門檻 80／90／95（分級借用原站慣例：&lt;80 平常・80–85 留意・85–90 偏恐慌・90–95 恐慌・≥95 極度恐慌）。灰底＝加權距 60 日高點跌 ≥10% 的閘門段。圓點＝事件（藍=temp≥90、橘=temp≥95、紅=雙重確認）。紫線＝PTT Stock 恐慌百分位（v2 於 2026-12-10 納入；約 2026-03 起有值。注意 PTT 單篇文章有推文上限、盤中閒聊每天額滿 ~1490 則，紫線只反映相對高低）。有標注的日子，滑鼠移上去會多一個 📌 框說明當日發生了什麼（標注＝data/event_notes.json，手動維護）。尾端倍數無上限：恐慌不設頂，強度看「是過去 250 日最大值的幾倍」。範圍鍵設定所長；在圖上按住拖曳＝左右平移時間軸（三張主圖與情緒圖共用同一範圍），也可直接拖曳按鈕下方的粗卷軸。</div>
 
 <h2>前一晚 VIX 走勢</h2>
