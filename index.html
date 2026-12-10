@@ -68,7 +68,7 @@ footer{color:var(--muted);font-size:.76rem;margin-top:28px;border-top:1px solid 
 <div class="hbar" id="hbar" title="拖曳平移時間軸"><div class="hthumb" id="hthumb"></div></div>
 <div class="hbarlab" id="hbarlab"></div>
 <div class="cwrap"><svg id="tempChart" viewBox="0 0 1000 300" preserveAspectRatio="none"></svg></div>
-<div class="note">虛線＝門檻 80／90／95（分級借用原站慣例：&lt;80 平常・80–85 留意・85–90 偏恐慌・90–95 恐慌・≥95 極度恐慌）。灰底＝加權距 60 日高點跌 ≥10% 的閘門段。圓點＝事件（藍=temp≥90、橘=temp≥95、紅=雙重確認）。有標注的日子，滑鼠移上去會多一個 📌 框說明當日發生了什麼（標注＝data/event_notes.json，手動維護）。尾端倍數無上限：恐慌不設頂，強度看「是過去 250 日最大值的幾倍」。範圍鍵設定所長；在圖上按住拖曳＝左右平移時間軸（三張主圖與情緒圖共用同一範圍），也可直接拖曳按鈕下方的粗卷軸。</div>
+<div class="note">虛線＝門檻 80／90／95（分級借用原站慣例：&lt;80 平常・80–85 留意・85–90 偏恐慌・90–95 恐慌・≥95 極度恐慌）。灰底＝加權距 60 日高點跌 ≥10% 的閘門段。圓點＝事件（藍=temp≥90、橘=temp≥95、紅=雙重確認）。紫線＝PTT Stock 恐慌百分位（v2 於 2026-12-10 納入；約 2026-03 起有值。注意 PTT 單篇文章有推文上限、盤中閒聊每天額滿 ~1490 則，紫線只反映相對高低）。有標注的日子，滑鼠移上去會多一個 📌 框說明當日發生了什麼（標注＝data/event_notes.json，手動維護）。尾端倍數無上限：恐慌不設頂，強度看「是過去 250 日最大值的幾倍」。範圍鍵設定所長；在圖上按住拖曳＝左右平移時間軸（三張主圖與情緒圖共用同一範圍），也可直接拖曳按鈕下方的粗卷軸。</div>
 
 <h2>前一晚 VIX 走勢</h2>
 <div class="hbar" title="拖曳平移時間軸"><div class="hthumb"></div></div>
@@ -133,7 +133,7 @@ const SENTK=["恐慌","看空","看多","焦慮","中立"];
 const CHNAME={s178:"哲哲",gooaye:"股癌",daren888:"陳昆仁"};
 const esc=s=>(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 function showTip(r,ev){const t=document.getElementById("tip");
- t.innerHTML=`<b>${D(r.d)}</b> <span style="color:var(--muted)">${LV(r.temp)[0]}</span><br>溫度 ${r.temp==null?"—":r.temp}｜尾端 ×${r.tx==null?"—":r.tx}<br>加權 ${F(r.taiex)}（${PC(r.chg)}%）｜距60日高點 ${PC(r.dd60)}%${r.gate?" 🚧":""}<br>前一晚 VIX ${F(r.vix)}（百分位 ${r.vixp==null?"—":r.vixp}）<br>恐慌5日 ${F(r.fear5)}｜留言百分位 ${r.cp==null?"—":r.cp}<br>留言 ${F(r.tot)}（股市相關 ${F(r.mkt)}）`+(NOTES[r.d]?`<div style="margin-top:6px;padding:5px 8px;background:#202939;border-left:3px solid var(--warn);border-radius:4px">📌 當日發生什麼：${esc(NOTES[r.d])}</div>`:"");
+ t.innerHTML=`<b>${D(r.d)}</b> <span style="color:var(--muted)">${LV(r.temp)[0]}</span><br>溫度 ${r.temp==null?"—":r.temp}｜尾端 ×${r.tx==null?"—":r.tx}<br>加權 ${F(r.taiex)}（${PC(r.chg)}%）｜距60日高點 ${PC(r.dd60)}%${r.gate?" 🚧":""}<br>前一晚 VIX ${F(r.vix)}（百分位 ${r.vixp==null?"—":r.vixp}）<br>恐慌5日 ${F(r.fear5)}｜留言百分位 ${r.cp==null?"—":r.cp}<br>PTT 恐慌5日 ${r.ptt5==null?"—":F(r.ptt5)}｜PTT 百分位 ${r.pttp==null?"—":r.pttp}<br>留言 ${F(r.tot)}（股市相關 ${F(r.mkt)}）`+(NOTES[r.d]?`<div style="margin-top:6px;padding:5px 8px;background:#202939;border-left:3px solid var(--warn);border-radius:4px">📌 當日發生什麼：${esc(NOTES[r.d])}</div>`:"");
  t.style.display="block";
  t.style.left=Math.min(ev.clientX+14,innerWidth-290)+"px";
  t.style.top=Math.min(ev.clientY+12,Math.max(8,innerHeight-t.offsetHeight-10))+"px";}
@@ -301,6 +301,7 @@ function chart(svgId,rows,yMax,yMin,fmtY,key,color){
   s+=`<polyline points="${pts.join(" ")}" fill="none" stroke="${color}" stroke-width="1.6"/>`;
   if(svgId==="tempChart"){
     for(const th of [80,90,95])s+=`<line x1="${P}" x2="${W-P}" y1="${Y(th)}" y2="${Y(th)}" stroke="#9aa4b2" stroke-width="0.7" stroke-dasharray="5 5" opacity="0.6"/>`;
+    {let pp=[];for(let i=0;i<n;i++){const v=rows[i].pttp;if(v==null)continue;pp.push(`${X(i).toFixed(1)},${Y(v).toFixed(1)}`);}if(pp.length>1)s+=`<polyline points="${pp.join(" ")}" fill="none" stroke="#b48ee6" stroke-width="1.2" opacity="0.9"/>`;}
     for(const e of (PAN.events||[])){const i=rows.findIndex(r=>r.d===e.d);if(i<0)continue;const c=e.type==="dual"?"#f2705f":e.type==="temp95"?"#e6b055":"#5aa9ff";const yv=svgId==="tempChart"?rows[i].temp:null;if(yv!=null)dots+=`<circle cx="${X(i)}" cy="${Y(yv)}" r="3.4" fill="${c}"/>`;}
     for(let i=0;i<n;i++){if(rows[i].temp!=null&&svgId==="tempChart"){}}
   }else{

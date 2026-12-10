@@ -100,6 +100,25 @@ def main():
     didx = {d: i for i, d in enumerate(days)}
     vdays = sorted(vix)
 
+    # PTT Stock 板情緒（v2 新元件）：盤中＋盤後合計每日恐慌數 → fear5 → 百分位
+    ptt_panic = {}
+    ptt_json = Path(r"E:\Pair\03_work\ptt_sentiment\data\ptt_sentiment_daily.json")
+    if ptt_json.exists():
+        try:
+            pj = json.loads(ptt_json.read_text(encoding="utf-8"))
+            for row in pj.get("days", []):
+                t = row.get("total", {})
+                ptt_panic[row["date"].replace("-", "")] = t.get("恐慌", 0)
+        except Exception:
+            ptt_panic = {}
+    ptt_fear5 = {}
+    pset = set(ptt_panic)
+    for i2, d2 in enumerate(days):
+        w5 = [x for x in days[max(0, i2 - 4):i2 + 1] if x in pset]
+        if w5:
+            ptt_fear5[d2] = sum(ptt_panic[x] for x in w5)
+    print(f"PTT: {len(ptt_panic)} days loaded, fear5 on {len(ptt_fear5)} trading days")
+
     # 每日计数（依上传日→归属性交易日）
     per_day = defaultdict(lambda: defaultdict(float))   # day -> metric -> value
     ch_sent = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))  # day -> channel -> sent -> n（股市相关）
@@ -187,18 +206,23 @@ def main():
                 c_pct = round(100 * sum(1 for v in w if v < f5) / len(w), 1)
                 mx = max(w)
                 tx = round(f5 / mx, 2) if mx > 0 else None
-        temp = None
-        partial = False
-        if c_pct is not None and vix_pct is not None:
-            temp = round((c_pct + vix_pct) / 2)
-        elif c_pct is not None or vix_pct is not None:
-            temp = round(c_pct if c_pct is not None else vix_pct)
-            partial = True
+        # PTT 恐慌百分位（v2）：ptt_fear5 與過去≤250個交易日比（只算有資料日，≥60天才出數）
+        ptt_pct = None
+        pf5 = ptt_fear5.get(day)
+        if pf5 is not None:
+            wp = [ptt_fear5[x] for x in days[max(0, i - 250):i] if x in ptt_fear5]
+            if len(wp) >= 60:
+                ptt_pct = round(100 * sum(1 for v in wp if v < pf5) / len(wp), 1)
+        # v2：temp＝有值元件（留言cp／VIX／PTT）的平均；剩一個時標 partial
+        comps = [c for c in (c_pct, vix_pct, ptt_pct) if c is not None]
+        temp = round(sum(comps) / len(comps)) if comps else None
+        partial = len(comps) == 1
         dual = bool(gate and c_pct is not None and c_pct >= 90)
         row = {"d": day, "taiex": round(close, 2), "chg": chg, "dd60": dd60, "gate": gate,
                "ohl": ohlc.get(day),
                "vix": vix_prev, "vixp": vix_pct, "fear5": f5 if f5 is not None else None,
-               "cp": c_pct, "temp": temp, "partial": partial, "tx": tx, "dual": dual,
+               "cp": c_pct, "ptt5": pf5, "pttp": ptt_pct,
+               "temp": temp, "partial": partial, "tx": tx, "dual": dual,
                "mkt": int(r.get("mkt", 0)), "fear": int(r.get("fear", 0)),
                "bear": int(r.get("bear", 0)), "bull": int(r.get("bull", 0)),
                "q": int(r.get("q", 0)), "tot": int(r.get("tot", 0)),
@@ -258,7 +282,8 @@ def main():
         "latest": latest,
         "events": events, "backtest": summary, "series": series,
         "defs": [
-            "恐慌溫度 temp＝(留言百分位 cp＋前一晚VIX百分位)÷2，0–100；百分位＝fear5 與過去≤250個交易日比（至少60天才出數）",
+            "恐慌溫度 temp＝(YouTube留言百分位 cp＋前一晚VIX百分位＋PTT恐慌百分位)中有值元件的平均，0–100；百分位＝各自 fear5 與過去≤250個交易日比（至少60天才出數）",
+            "v2（2026-12-10）納入 PTT Stock 盤中＋盤後閒聊恐慌留言百分位（主圖紫線）；PTT 資料自 2025-12-09 起、約 2026-03 起才有百分位，之前 temp＝兩元件平均（與 v1 同值）。注意：PTT 單篇文章有推文上限，盤中留言數每天額滿（~1490），百分位只反映相對高低",
             "fear5＝近5個交易日『恐慌＋焦慮』留言數（AI 判讀，先排除打卡／本人留言，去重後判讀）",
             "尾端倍數 tail_x＝當日 fear5÷過去250日最大 fear5，無上限（恐慌不設頂）",
             "閘門：加權距60日高點跌幅≥10%；雙重確認＝閘門達標且留言百分位≥90（v1 定義）",
