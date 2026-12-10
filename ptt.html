@@ -33,7 +33,7 @@ th{color:var(--mut)}
 canvas{cursor:grab;touch-action:none}
 </style></head><body><nav data-pttnav="1" style="background:#0d1117;border-bottom:1px solid #2a3550"><div style="max-width:1200px;margin:0 auto;padding:8px 16px;display:flex;gap:18px;font-size:13px"><a href="index.html" style="color:#d7dee9;text-decoration:none">← 恐慌指數</a><span style="color:#5aa9ff;font-weight:700">PTT情緒溫度</span><a href="https://horace1171.github.io/quant-alloc/" style="color:#d7dee9;text-decoration:none">量化配置</a><a href="https://horace1171.github.io/quant-alloc/teachers.html" style="color:#d7dee9;text-decoration:none">老師立場</a><a href="https://horace1171.github.io/quant-alloc/analysts.html" style="color:#d7dee9;text-decoration:none">立場研究版</a></div></nav><div class="wrap">
 <h1>PTT Stock 盤中／盤後閒聊 情緒溫度（2026）</h1>
-<div class="sub">快照 2026-12-10 21:46｜來源 ptt.cc/bbs/Stock 盤中＋盤後閒聊全文留言｜文章 708 篇｜留言 762,827 則｜區間 2025-12-09 ~ 2026-12-10</div>
+<div class="sub">快照 2026-12-11 00:05｜來源 ptt.cc/bbs/Stock 盤中＋盤後閒聊全文留言｜文章 708 篇｜留言 762,827 則｜區間 2025-12-09 ~ 2026-12-10</div>
 <div class="kpis">
 <div class="kpi"><div class="v">762,827</div><div class="l">留言總數</div></div>
 <div class="kpi"><div class="v">80.8%</div><div class="l">股市相關率</div></div>
@@ -64,7 +64,8 @@ canvas{cursor:grab;touch-action:none}
 <span><span class="sw" style="background:#e8edf4"></span>合計</span>
 <span><span class="sw" style="background:#5aa9ff"></span>盤中</span>
 <span><span class="sw" style="background:#e6a23c"></span>盤後</span>
-<span style="color:#8b96a5">堆疊柱色：看多紅／看空綠／恐慌黃／焦慮紫／中立灰</span>
+<span style="color:#8b96a5">折線：上升段紅＝多／下降段綠＝空（點色仍分合計白・盤中藍・盤後橘）</span>
+ <span style="color:#8b96a5">堆疊柱色：看多紅／看空綠／恐慌黃／焦慮紫／中立灰</span>
 </div>
 <canvas id="chart"></canvas></div>
 <div class="warnbox">判讀提醒：情绪标签採 panic-index 同款六類＋相關性盲測（批次 40、temperature 0）。過去重測一致率約 81.5%，搖擺多在中立↔NA、中立↔看多邊界 → <b>趨勢與波動可讀，單日精確佔比與單則標籤不可盡信</b>。盤後閒聊在當日下午至隔日上午持續有新留言，當日數字為快照值。</div>
@@ -162,7 +163,7 @@ function draw(){
  const X=i=>pad.l+(buckets.length===1?iw/2:i*iw/(buckets.length-1));
  const Y=v=>pad.t+ih-(v-ymin)/(ymax-ymin||1)*ih;
  // grid
- ctx.strokeStyle="#232c3d";ctx.fillStyle="#8b96a5";ctx.font="11px sans-serif";ctx.textAlign="right";
+ ctx.strokeStyle="#232c3d";ctx.fillStyle="#8b96a5";ctx.font="13px sans-serif";ctx.textAlign="right";
  const steps=5;
  for(let i=0;i<=steps;i++){const v=ymin+(ymax-ymin)*i/steps;const y=Y(v);
   ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(W-pad.r,y);ctx.stroke();ctx.fillText(fmt(v),pad.l-6,y+4);}
@@ -184,18 +185,20 @@ function draw(){
     buckets.forEach((b,i)=>{const v=m.f(b.vals[s.k]);const sd=b.vals[s.k+"_std"]||0;const y=Y(v+sd);if(first){ctx.moveTo(X(i),y);first=false;}else ctx.lineTo(X(i),y);});
     for(let i=buckets.length-1;i>=0;i--){const b=buckets[i];const v=m.f(b.vals[s.k]);const sd=b.vals[s.k+"_std"]||0;ctx.lineTo(X(i),Y(v-sd));}
     ctx.closePath();ctx.fill();}
-   ctx.strokeStyle=s.col;ctx.lineWidth=2;ctx.beginPath();let started=false;
-   buckets.forEach((b,i)=>{const v=m.f(b.vals[s.k]);if(!isFinite(v))return;
-    if(!started){ctx.moveTo(X(i),Y(v));started=true;}else ctx.lineTo(X(i),Y(v));});
-   ctx.stroke();
+   // 折線分段 coloring：上升段＝紅（多）、下降段＝綠（空）、持平＝灰
+   ctx.lineWidth=2.4;let prev=null;
+   buckets.forEach((b,i)=>{const v=m.f(b.vals[s.k]);if(!isFinite(v)){prev=null;return;}
+    if(prev){ctx.strokeStyle=v>prev.v?"#f2705f":v<prev.v?"#3fbf85":"#8b96a5";
+     ctx.beginPath();ctx.moveTo(X(prev.i),Y(prev.v));ctx.lineTo(X(i),Y(v));ctx.stroke();}
+    prev={i:i,v:v};});
    ctx.fillStyle=s.col;
-   buckets.forEach((b,i)=>{const v=m.f(b.vals[s.k]);if(!isFinite(v))return;ctx.beginPath();ctx.arc(X(i),Y(v),2.2,0,7);ctx.fill();});
+   buckets.forEach((b,i)=>{const v=m.f(b.vals[s.k]);if(!isFinite(v))return;ctx.beginPath();ctx.arc(X(i),Y(v),2.6,0,7);ctx.fill();});
   }
   // zero line
   if(ymin<0&&ymax>0){ctx.strokeStyle="#8b96a588";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.l,Y(0));ctx.lineTo(W-pad.r,Y(0));ctx.stroke();ctx.setLineDash([]);}
  }
  // title
- ctx.fillStyle="#8b96a5";ctx.textAlign="left";ctx.font="12px sans-serif";
+ ctx.fillStyle="#8b96a5";ctx.textAlign="left";ctx.font="14px sans-serif";
  ctx.fillText(m.name+(state.mode==="stack"?"（堆疊）":(state.bucket==="week"?"（週平均±1std）":"")),pad.l,12);
 }
 function renderTable(){
