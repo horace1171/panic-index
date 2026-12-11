@@ -38,7 +38,7 @@ def _fetch_snapshot():
         return None
     chg = float(mc.group(1).replace(",", ""))
     stats = dict(re.findall(r"\|(開盤價|高點|低點)\|([\d,]+\.\d+)(?=\|)", txt))
-    tm = re.search(r"(\d{1,2})月(\d{1,2}日), 上午?(\d{1,2}:\d{2}:\d{2}) \[GMT\+8\]", txt)
+    tm = re.search(r"(\d{1,2})月(\d{1,2}日), (?:上午|下午)?\s*(\d{1,2}:\d{2}:\d{2}) \[GMT\+8\]", txt)
     if not tm:
         return None
     mon, day = re.match(r"(\d{1,2})月(\d{1,2})日", tm.group(0)).groups()
