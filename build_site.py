@@ -96,6 +96,9 @@ def main():
     twii = yc.yahoo_chart("^TWII", "10y")
     vix = yc.yahoo_chart("^VIX", "10y")
     ohlc = yahoo_ohlc("^TWII")
+    sys.path.insert(0, str(REPO))
+    import twii_backfill as tbf
+    twii = tbf.fill(twii, ohlc)   # Yahoo 斷供時用 Google Finance 補近端日線（2026-12-11）
     days = sorted(twii)
     didx = {d: i for i, d in enumerate(days)}
     vdays = sorted(vix)

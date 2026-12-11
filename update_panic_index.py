@@ -107,6 +107,9 @@ def main() -> None:
         except Exception as e:  # noqa: BLE001
             log(f"{handle}: 重抓失败 {type(e).__name__}: {e}")
     twii = yc.yahoo_chart("^TWII", "10y")
+    sys.path.insert(0, str(REPO))
+    import twii_backfill as tbf
+    twii = tbf.fill(twii)   # Yahoo 斷供時用 Google Finance 補近端日線（2026-12-11）
     vix = yc.yahoo_chart("^VIX", "10y")
     vix_days = sorted(vix)
     import bisect
