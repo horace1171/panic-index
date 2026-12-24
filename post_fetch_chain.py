@@ -16,8 +16,8 @@ from pathlib import Path
 
 REPO = Path(r"E:\Pair\03_work\panic-index")
 PY = sys.executable
-FETCH_LOG = Path(r"C:\Users\horac\AppData\Local\Temp\agent_scratch\yt_comments_full\run.log")
-CHAINDIR = Path(r"C:\Users\horac\AppData\Local\Temp\agent_scratch\panic_index_chain")
+FETCH_LOG = Path(r"C:\Users\horace\AppData\Local\Temp\agent_scratch\yt_comments_full\run.log")
+CHAINDIR = Path(r"C:\Users\horace\AppData\Local\Temp\agent_scratch\panic_index_chain")
 CHAINDIR.mkdir(parents=True, exist_ok=True)
 LOG = CHAINDIR / "run.log"
 DONE = CHAINDIR / "DONE.flag"
@@ -118,7 +118,7 @@ def main() -> None:
         return
     # 補抓一輪：首輪常有瞬時失敗（限速／网络抖动→JSONDecodeError），
     # fetch 有快取會跳過已抓的、只重抓缺的；失敗影片實測可 recovered。
-    fullpy = r"C:\Users\horac\Documents\Strata\Workspace\股票相關\腳本\yt_comments_full.py"
+    fullpy = r"C:\Users\horace\Documents\Strata\Workspace\股票相關\腳本\yt_comments_full.py"
     if Path(fullpy).exists():
         log("補抓一輪（重跑 fetch：已抓跳過、失敗重抓）…")
         run([PY, fullpy], timeout=8 * 3600)

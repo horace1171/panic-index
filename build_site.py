@@ -23,12 +23,12 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, r"C:\Users\horac\Documents\Strata\Workspace\工具")
+sys.path.insert(0, r"C:\Users\horace\Documents\Strata\Workspace\工具")
 import yt_comments as yc  # noqa: E402
 
 REPO = Path(r"E:\Pair\03_work\panic-index")
-KEEP = Path(r"C:\Users\horac\AppData\Local\Temp\agent_scratch\_keep")
-AIDIR = Path(r"C:\Users\horac\AppData\Local\Temp\agent_scratch\panic_index_ai")
+KEEP = Path(r"C:\Users\horace\AppData\Local\Temp\agent_scratch\_keep")
+AIDIR = Path(r"C:\Users\horace\AppData\Local\Temp\agent_scratch\panic_index_ai")
 CHANNELS = ["s178", "gooaye", "daren888"]
 FEAR = {"恐慌", "焦慮"}
 

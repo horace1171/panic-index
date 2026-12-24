@@ -27,7 +27,7 @@ try:
 except Exception:
     pass
 
-sys.path.insert(0, r"C:\Users\horac\Documents\Strata\Workspace\工具")
+sys.path.insert(0, r"C:\Users\horace\Documents\Strata\Workspace\工具")
 import yt_comments as yc  # noqa: E402
 
 API = "http://127.0.0.1:18500"

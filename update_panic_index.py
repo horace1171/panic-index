@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 REPO = Path(r"E:\Pair\03_work\panic-index")
-sys.path.insert(0, r"C:\Users\horac\Documents\Strata\Workspace\工具")
+sys.path.insert(0, r"C:\Users\horace\Documents\Strata\Workspace\工具")
 import yt_comments as yc  # noqa: E402
 
 TOOLS = Path(yc.__file__)
