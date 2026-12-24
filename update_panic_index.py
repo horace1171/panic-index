@@ -137,8 +137,18 @@ def main() -> None:
         payload["channels"][k] = {"market": row, "by_channel": entry}
     data_dir = REPO / "data"
     data_dir.mkdir(exist_ok=True)
+    # 2026-12-24 搬機：全史留言快取（yt_comments_full）沒隨備份过来，本地只會有
+    # 滚动视窗的 days → 與既有 daily.json 合併（新抓的日覆盖、舊日保留），避免歷史被洗掉
+    dp = data_dir / "daily.json"
+    if dp.exists():
+        try:
+            old = json.loads(dp.read_text(encoding="utf-8"))
+            for k, v in (old.get("channels") or {}).items():
+                payload["channels"].setdefault(k, v)
+        except Exception:  # noqa: BLE001
+            pass
     (data_dir / "daily.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-    log(f"data/daily.json 写入（{len(days)} 個上傳日）")
+    log(f"data/daily.json 写入（{len(days)} 個上傳日＋保留舊日）")
     subprocess.run([GIT, "-C", str(REPO), "add", "-A"], check=False)
     r = subprocess.run([GIT, "-C", str(REPO), "diff", "--cached", "--quiet"], check=False)
     if r.returncode == 0:

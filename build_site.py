@@ -103,6 +103,22 @@ def main():
     didx = {d: i for i, d in enumerate(days)}
     vdays = sorted(vix)
 
+    # 搬機（2026-12-24）：舊機 %TEMP% 的留言語料與 labels.jsonl 沒隨備份過來，
+    # 本地語料只剩滚动视窗 → 歷史日沿用舊 panic.json（BASE），只有新語料日重算。
+    BASE = {}
+    BASEFIRST = None
+    BASEVIDS = 0
+    _bp = REPO / "data" / "panic.json"
+    if _bp.exists():
+        try:
+            _bj = json.loads(_bp.read_text(encoding="utf-8"))
+            for _row in _bj.get("series", []):
+                BASE[_row["d"]] = _row
+            BASEFIRST = (_bj.get("stats") or {}).get("first_comment_day")
+            BASEVIDS = (_bj.get("stats") or {}).get("videos") or 0
+        except Exception:  # noqa: BLE001
+            BASE = {}
+
     # PTT Stock 板情緒（v2 新元件）：盤中＋盤後合計每日恐慌數 → fear5 → 百分位
     ptt_panic = {}
     ptt_json = Path(r"E:\Pair\03_work\ptt_sentiment\data\ptt_sentiment_daily.json")
@@ -176,8 +192,14 @@ def main():
                 first_day = day
 
     # fear5：5 個「交易日」滚动和（無上傳日＝0，與原站同口徑）
+    # 搬機合併：新語料沒有的日，fear 沿用舊 panic.json（否則歷史日被洗成 0）
     day_list = sorted(per_day)
-    fear_by_day = {d: per_day.get(d, {}).get("fear", 0) for d in days}
+    fear_by_day = {}
+    for d in days:
+        if d in per_day:
+            fear_by_day[d] = per_day[d].get("fear", 0)
+        elif d in BASE:
+            fear_by_day[d] = BASE[d].get("fear") or 0
     fear5 = {}
     for i2, d2 in enumerate(days):
         fear5[d2] = sum(fear_by_day[x] for x in days[max(0, i2 - 4):i2 + 1])
@@ -186,7 +208,31 @@ def main():
     prev_temp = None
     prev_dual = False
     for i, day in enumerate(days):
-        r = per_day.get(day, {})
+        r = per_day.get(day)
+        if r is None and day in BASE:
+            # 搬機沿用：這日不在新語料内 → 直接用舊 panic.json 的列（含 ohl 刷新）
+            row = dict(BASE[day])
+            if ohlc.get(day):
+                row["ohl"] = ohlc[day]
+            series.append(row)
+            temp = row.get("temp")
+            partial = row.get("partial")
+            dual = bool(row.get("dual"))
+            if temp is not None and not partial:
+                if prev_temp is not None and prev_temp < 90 and temp >= 90:
+                    events.append({"d": day, "type": "temp90", "temp": temp,
+                                   "dd60": row.get("dd60"), "dual": dual})
+                if prev_temp is not None and prev_temp < 95 and temp >= 95:
+                    events.append({"d": day, "type": "temp95", "temp": temp,
+                                   "dd60": row.get("dd60"), "dual": dual})
+                prev_temp = temp
+            if dual and not prev_dual:
+                if not any(e["d"] == day for e in events):
+                    events.append({"d": day, "type": "dual", "temp": temp,
+                                   "dd60": row.get("dd60"), "dual": True})
+            prev_dual = dual
+            continue
+        r = r or {}
         close, chg = twii[day]
         hi60 = max(twii[x][0] for x in days[max(0, i - 59):i + 1])
         dd60 = round(100 * (close / hi60 - 1), 2)
@@ -280,8 +326,9 @@ def main():
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "stats": {"comments_raw": n_raw, "cta_excluded": n_cta, "unlabeled": n_unlab,
                   "labeled_pct": round(100 * (n_raw - n_cta - n_unlab) / max(n_raw - n_cta, 1), 1),
-                  "comment_days": len(day_list), "first_comment_day": first_day,
-                  "videos": sum(len(v) for v in cfiles.values())},
+                  "comment_days": len(day_list) if day_list else len(BASE),
+                  "first_comment_day": min([x for x in (first_day, BASEFIRST) if x], default=first_day),
+                  "videos": max(sum(len(v) for v in cfiles.values()), BASEVIDS)},
         "latest": latest,
         "events": events, "backtest": summary, "series": series,
         "defs": [
@@ -305,13 +352,21 @@ def main():
     # 網站擴充資料：三頻道逐日情緒分布＋逐日股市相關原文（供 drilldown）
     cdir = REPO / "data" / "comments"
     cdir.mkdir(exist_ok=True)
-    for old in cdir.glob("*.json"):      # 清掉已不存在的舊日檔
-        old.unlink()
+    # 2026-12-24 搬機：不再清掉全部舊日檔（語料只剩视窗，舊日 drilldown 沿用）；
+    # 只覆寫本轮 day_items 有算出的日。
     for d_, items in day_items.items():
         items.sort(key=lambda x: -x["l"])
         (cdir / f"{d_}.json").write_text(
             json.dumps({"d": d_, "items": items[:300]}, ensure_ascii=False), encoding="utf-8")
     by_day = {d_: {h_: dict(v) for h_, v in chans.items()} for d_, chans in ch_sent.items()}
+    # 搬機合併：舊日 channels 計數沿用舊 channels.json（新算出的日覆蓋）
+    _cp = REPO / "data" / "channels.json"
+    if _cp.exists():
+        try:
+            for d_, v in (json.loads(_cp.read_text(encoding="utf-8")).get("by_day") or {}).items():
+                by_day.setdefault(d_, v)
+        except Exception:  # noqa: BLE001
+            pass
     (REPO / "data" / "channels.json").write_text(
         json.dumps({"generated_at": datetime.now().isoformat(timespec="seconds"), "by_day": by_day},
                    ensure_ascii=False), encoding="utf-8")
