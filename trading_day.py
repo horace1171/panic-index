@@ -20,7 +20,7 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-REPO = Path(r"E:\Pair\03_work\panic-index")
+REPO = Path(__file__).resolve().parent  # 接手（2026-12-30）：跨平台
 CAL = REPO / "data" / "trading_calendar.json"
 
 
@@ -53,12 +53,37 @@ def next_trading(after: date | None = None, cal: dict | None = None) -> date:
 
 
 def _fetch_month(ym: str) -> set[str]:
-    """ym='YYYYMM' → 該月有 TWSE 資料的日期集合（YYYYMMDD）。curl 繞公司 proxy 憑證問題。"""
+    """ym='YYYYMM' → 該月有 TWSE 資料的日期集合（YYYYMMDD）。
+    urllib 優先；憑證問題退 unverified SSL；再退 curl／wget（接手 2026-12-30 跨平台）。"""
     u = f"https://www.twse.com.tw/exchangeReport/FMTQIK?response=json&date={ym}01"
-    p = subprocess.run(["curl.exe", "-s", "-m", "20", "-A", "Mozilla/5.0", "-L", u],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    txt = None
     try:
-        j = json.loads(p.stdout)
+        import urllib.request
+        txt = urllib.request.urlopen(
+            urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}),
+            timeout=20).read().decode("utf-8", "ignore")
+    except Exception:  # noqa: BLE001
+        try:
+            import ssl
+            import urllib.request
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            txt = urllib.request.urlopen(
+                urllib.request.Request(u, headers={"User-Agent": "Mozilla/5.0"}),
+                timeout=20, context=ctx).read().decode("utf-8", "ignore")
+        except Exception:  # noqa: BLE001
+            for exe in ("curl", "curl.exe", "wget"):
+                p = subprocess.run([exe, "-q" if exe == "wget" else "-s", "-m", "20",
+                                    "-A", "Mozilla/5.0", "-L", u] if exe != "wget"
+                                   else [exe, "-q", "-O", "-", "-A", "Mozilla/5.0", u],
+                                   capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace")
+                if p.returncode == 0 and p.stdout:
+                    txt = p.stdout
+                    break
+    try:
+        j = json.loads(txt) if txt else {}
     except Exception:  # noqa: BLE001
         return set()
     out = set()

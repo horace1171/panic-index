@@ -15,6 +15,7 @@ from __future__ import annotations
 import bisect
 import hashlib
 import json
+import os
 import re
 import sys
 import urllib.parse
@@ -23,12 +24,15 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, r"C:\Users\horace\Documents\Strata\Workspace\工具")
+sys.path.insert(0, str(Path.home() / "Documents/Strata/Workspace/工具"))
 import yt_comments as yc  # noqa: E402
 
-REPO = Path(r"E:\Pair\03_work\panic-index")
-KEEP = Path(r"C:\Users\horace\AppData\Local\Temp\agent_scratch\_keep")
-AIDIR = Path(r"C:\Users\horace\AppData\Local\Temp\agent_scratch\panic_index_ai")
+# 接手（2026-12-30）：路徑跨平台——repo＝本腳本所在；scratch＝Windows %TEMP%／Linux ~/.strata
+REPO = Path(__file__).resolve().parent
+_SCRATCH = (Path(os.environ.get("TEMP", "")) / "agent_scratch") if os.name == "nt" \
+    else Path.home() / ".strata" / "agent_scratch"
+KEEP = _SCRATCH / "_keep"
+AIDIR = _SCRATCH / "panic_index_ai"
 CHANNELS = ["s178", "gooaye", "daren888"]
 FEAR = {"恐慌", "焦慮"}
 
@@ -121,8 +125,13 @@ def main():
 
     # PTT Stock 板情緒（v2 新元件）：盤中＋盤後合計每日恐慌數 → fear5 → 百分位
     ptt_panic = {}
-    ptt_json = Path(r"E:\Pair\03_work\ptt_sentiment\data\ptt_sentiment_daily.json")
-    if ptt_json.exists():
+    # 接手（2026-12-30）：PTT 資料來源候選（舊機路徑／本機／環境變數指定），沒有就跳過
+    ptt_json = next((p for p in (
+        Path(os.environ["PANIC_PTT_JSON"]) if os.environ.get("PANIC_PTT_JSON") else None,
+        Path.home() / "Documents/Strata/ptt_sentiment/data/ptt_sentiment_daily.json",
+        Path(r"E:\Pair\03_work\ptt_sentiment\data\ptt_sentiment_daily.json"),
+    ) if p and p.exists()), None)
+    if ptt_json and ptt_json.exists():
         try:
             pj = json.loads(ptt_json.read_text(encoding="utf-8"))
             for row in pj.get("days", []):

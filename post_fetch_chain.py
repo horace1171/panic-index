@@ -8,20 +8,33 @@ log：%TEMP%\agent_scratch\panic_index_chain\run.log；完成寫 DONE 旗標
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
-REPO = Path(r"E:\Pair\03_work\panic-index")
+# 接手（2026-12-30）：路徑跨平台
+REPO = Path(__file__).resolve().parent
 PY = sys.executable
-FETCH_LOG = Path(r"C:\Users\horace\AppData\Local\Temp\agent_scratch\yt_comments_full\run.log")
-CHAINDIR = Path(r"C:\Users\horace\AppData\Local\Temp\agent_scratch\panic_index_chain")
+import shutil  # noqa: E402
+_SCRATCH = (Path(os.environ["TEMP"]) / "agent_scratch") if os.name == "nt" \
+    else Path.home() / ".strata" / "agent_scratch"
+FETCH_LOG = _SCRATCH / "yt_comments_full" / "run.log"
+CHAINDIR = _SCRATCH / "panic_index_chain"
 CHAINDIR.mkdir(parents=True, exist_ok=True)
 LOG = CHAINDIR / "run.log"
 DONE = CHAINDIR / "DONE.flag"
-GIT = r"C:\Program Files\Git\cmd\git.exe"
+GIT = shutil.which("git") or r"C:\Program Files\Git\cmd\git.exe"
+
+
+def _full_fetch_script() -> Path:
+    """全史抓取腳本位置（舊機路徑／本機候選；接手 2026-12-30）。"""
+    return next((p for p in (
+        Path.home() / "Documents/Strata/Workspace/股票相關/腳本/yt_comments_full.py",
+        Path(r"C:\Users\horace\Documents\Strata\Workspace\股票相關\腳本\yt_comments_full.py"),
+    ) if p.exists()), Path.home() / "Documents/Strata/Workspace/股票相關/腳本/yt_comments_full.py")
 
 
 def log(msg: str) -> None:
@@ -40,10 +53,20 @@ def run(cmd: list[str], timeout: int = 7200) -> int:
 
 
 def fetch_state() -> str:
-    p = subprocess.run(["powershell", "-NoProfile", "-Command",
-                        "(Get-ScheduledTask -TaskName 'Strata_YTcomments_full').State"],
-                       capture_output=True, text=True, timeout=60)
-    return (p.stdout or "").strip()
+    """Windows：排程狀態；Linux：看全史抓取程序是否跑中（Running／Ready）。"""
+    if os.name == "nt":
+        p = subprocess.run(["powershell", "-NoProfile", "-Command",
+                            "(Get-ScheduledTask -TaskName 'Strata_YTcomments_full').State"],
+                           capture_output=True, text=True, timeout=60)
+        return (p.stdout or "").strip()
+    import glob as _g
+    for p in _g.glob("/proc/[0-9]*/cmdline"):
+        try:
+            if "yt_comments_full" in Path(p).read_bytes().decode("utf-8", "ignore"):
+                return "Running"
+        except Exception:  # noqa: BLE001
+            continue
+    return "Ready"
 
 
 def fetch_got() -> int:
@@ -68,12 +91,20 @@ def wait_fetch() -> bool:
         if st != "Running":
             if retrig < 6:
                 retrig += 1
-                subprocess.run(["powershell", "-NoProfile", "-Command",
-                                "Start-ScheduledTask -TaskName 'Strata_YTcomments_full'"],
-                               capture_output=True, text=True, timeout=120)
-                log(f"抓取不足（got={got}，task={st}）→ 重触发续抓（{retrig}/6；fetch 有快取会自动跳过已抓的）")
-                time.sleep(60)
-                continue
+                fullpy = _full_fetch_script()
+                if fullpy and fullpy.exists():
+                    if os.name == "nt":
+                        subprocess.run(["powershell", "-NoProfile", "-Command",
+                                        "Start-ScheduledTask -TaskName 'Strata_YTcomments_full'"],
+                                       capture_output=True, text=True, timeout=120)
+                    else:
+                        subprocess.Popen([PY, str(fullpy)], stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL)
+                    log(f"抓取不足（got={got}，task={st}）→ 重触发续抓（{retrig}/6；fetch 有快取会自动跳过已抓的）")
+                    time.sleep(60)
+                    continue
+                log(f"抓取不足（got={got}）且找不到全史抓取腳本 → chain 结束，明日人工检查")
+                return False
             log(f"重触发 {retrig} 次仍不足（got={got}），chain 结束，明日人工检查")
             return False
         log(f"等待抓取中…（task={st}，got={got}，已等 {(time.time()-t0)/3600:.1f}h）")
@@ -118,7 +149,7 @@ def main() -> None:
         return
     # 補抓一輪：首輪常有瞬時失敗（限速／网络抖动→JSONDecodeError），
     # fetch 有快取會跳過已抓的、只重抓缺的；失敗影片實測可 recovered。
-    fullpy = r"C:\Users\horace\Documents\Strata\Workspace\股票相關\腳本\yt_comments_full.py"
+    fullpy = _full_fetch_script()
     if Path(fullpy).exists():
         log("補抓一輪（重跑 fetch：已抓跳過、失敗重抓）…")
         run([PY, fullpy], timeout=8 * 3600)

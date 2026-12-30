@@ -16,19 +16,23 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-REPO = Path(r"E:\Pair\03_work\panic-index")
-sys.path.insert(0, r"C:\Users\horace\Documents\Strata\Workspace\工具")
+REPO = Path(__file__).resolve().parent
+sys.path.insert(0, str(Path.home() / "Documents/Strata/Workspace/工具"))
 import yt_comments as yc  # noqa: E402
 
 TOOLS = Path(yc.__file__)
-KEEP = Path(os.environ["TEMP"]) / "agent_scratch" / "_keep"
+# 接手（2026-12-30）：scratch 根——Windows＝%TEMP%\agent_scratch；Linux＝~/.strata/agent_scratch
+_SCRATCH = (Path(os.environ["TEMP"]) / "agent_scratch") if os.name == "nt" \
+    else Path.home() / ".strata" / "agent_scratch"
+KEEP = _SCRATCH / "_keep"
 RECENT = KEEP / "yt_comments_recent"
 FULL = KEEP / "yt_comments_full"
-LOGDIR = Path(os.environ["TEMP"]) / "agent_scratch" / "panic_index_update"
+LOGDIR = _SCRATCH / "panic_index_update"
 LOGDIR.mkdir(parents=True, exist_ok=True)
 LOG = LOGDIR / "run.log"
 CHANNELS = [("s178", "哲哲"), ("gooaye", "股癌"), ("daren888", "陳昆仁")]
-GIT = r"C:\Program Files\Git\cmd\git.exe"
+import shutil  # noqa: E402
+GIT = shutil.which("git") or r"C:\Program Files\Git\cmd\git.exe"
 WINDOW_DAYS = 10
 
 

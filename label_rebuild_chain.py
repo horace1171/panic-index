@@ -15,10 +15,14 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-REPO = Path(r"E:\Pair\03_work\panic-index")
+# 接手（2026-12-30）：路徑跨平台
+REPO = Path(__file__).resolve().parent
 PY = sys.executable
-GIT = r"C:\Program Files\Git\cmd\git.exe"
-LOGDIR = Path(os.environ["TEMP"]) / "agent_scratch" / "panic_index_label"
+import shutil  # noqa: E402
+GIT = shutil.which("git") or r"C:\Program Files\Git\cmd\git.exe"
+_SCRATCH = (Path(os.environ["TEMP"]) / "agent_scratch") if os.name == "nt" \
+    else Path.home() / ".strata" / "agent_scratch"
+LOGDIR = _SCRATCH / "panic_index_label"
 LOGDIR.mkdir(parents=True, exist_ok=True)
 LOG = LOGDIR / "run.log"
 

@@ -27,12 +27,15 @@ try:
 except Exception:
     pass
 
-sys.path.insert(0, r"C:\Users\horace\Documents\Strata\Workspace\工具")
+sys.path.insert(0, str(Path.home() / "Documents/Strata/Workspace/工具"))
 import yt_comments as yc  # noqa: E402
 
 API = "http://127.0.0.1:18500"
-KEEP = Path(os.environ["TEMP"]) / "agent_scratch" / "_keep"
-AIDIR = Path(os.environ["TEMP"]) / "agent_scratch" / "panic_index_ai"
+# 接手（2026-12-30）：scratch 根——Windows＝%TEMP%；Linux＝~/.strata
+_SCRATCH = (Path(os.environ["TEMP"]) / "agent_scratch") if os.name == "nt" \
+    else Path.home() / ".strata" / "agent_scratch"
+KEEP = _SCRATCH / "_keep"
+AIDIR = _SCRATCH / "panic_index_ai"
 AIDIR.mkdir(parents=True, exist_ok=True)
 LOG = AIDIR / "run.log"
 LABELS = AIDIR / "labels.jsonl"
@@ -69,7 +72,7 @@ def log(msg: str) -> None:
 
 
 def engine_key():
-    files = glob.glob(os.path.expandvars(r"%USERPROFILE%\.strata\data\native-instances\*.json"))
+    files = glob.glob(str(Path.home() / ".strata/data/native-instances/*.json"))
     files.sort(key=lambda p: os.path.getmtime(p), reverse=True)
     for p in files:
         try:
