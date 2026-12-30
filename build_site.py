@@ -24,7 +24,11 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path.home() / "Documents/Strata/Workspace/工具"))
+for _tp in (Path.home() / "Documents/Strata/Workspace/工具",
+             Path(__file__).resolve().parent / "tools"):
+    if (_tp / "yt_comments.py").exists():
+        sys.path.insert(0, str(_tp))
+        break
 import yt_comments as yc  # noqa: E402
 
 # 接手（2026-12-30）：路徑跨平台——repo＝本腳本所在；scratch＝Windows %TEMP%／Linux ~/.strata

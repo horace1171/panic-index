@@ -28,3 +28,21 @@ log：`%TEMP%\agent_scratch\{panic_index_ai,panic_index_chain,yt_comments_full}\
 ## 免責
 
 歷史統計不代表未來，也不是投資建議。
+
+## 接手記錄（2026-12-30，新機 Linux）
+
+舊機（Windows）2026-12-24 遷出後，本機接手；管線已移植到 Linux：
+
+- **repo 位置**：`~/Documents/Strata/Workspace/panic-index`（腳本路徑改为 `__file__` 解析，跨平台）。
+- **工具**：`工具/yt_comments.py` 已重建（原檔未隨備份過來）；副本存 `tools/yt_comments.py` 随 repo 備援。腳本會自動找兩個位置。
+- **scratch 根**：Linux＝`~/.strata/agent_scratch`（Windows 仍＝`%TEMP%\agent_scratch`）。
+  留言語料：`_keep/yt_comments_recent/<channel>/`（滚动视窗 10 天）；全史語料（舊機）未迁移，歷史日沿用 data/panic.json（BASE 合并）。
+- **排程**：本機 cron（舊機為 Windows 排程）：
+  - `0 6,18 * * *` → `update_panic_index.py`（重抓近 10 天留言→daily.json→push）
+  - `30 6,18 * * *` → `label_rebuild_chain.py`（AI 判讀→build_site→push）
+- **依賴**：yt-dlp（pip --user）、node（yt-dlp JS runtime）、本機 AI 引擎 127.0.0.1:18500（key 在 `~/.strata/data/native-instances/`）。
+- **已知缺口**：
+  1. PTT 情緒管線（舊機 `ptt_sentiment` 專案）未迁移→主圖紫線（PTT 百分位）停止更新；temp 退回兩元件（留言＋VIX）平均。
+  2. 全史留言語料（5318 支影片）未迁移→2019–2024 的 drilldown 原文沿用旧 data/comments/；如需全史可重抓（过夜）。
+  3. push 需要 GitHub 憑證（本機無 token／SSH key）。
+- **2026-12-25**：TWSE 休市（耶誕），已入 trading_calendar（derived）。

@@ -27,7 +27,11 @@ try:
 except Exception:
     pass
 
-sys.path.insert(0, str(Path.home() / "Documents/Strata/Workspace/工具"))
+for _tp in (Path.home() / "Documents/Strata/Workspace/工具",
+             Path(__file__).resolve().parent / "tools"):
+    if (_tp / "yt_comments.py").exists():
+        sys.path.insert(0, str(_tp))
+        break
 import yt_comments as yc  # noqa: E402
 
 API = "http://127.0.0.1:18500"
